@@ -106,7 +106,7 @@ export default function SubtestManager({ tryoutId, subtests: initialSubtests, ca
       <div className="space-y-4">
         {subtests.length === 0 ? (
           <div className="text-center p-8 border border-dashed border-slate-300 rounded-lg text-slate-500">
-            Belum ada subtes. Klik "Tambah Subtes" untuk mulai.
+            Belum ada subtes. Klik &quot;Tambah Subtes&quot; untuk mulai.
           </div>
         ) : (
           subtests.map((subtest, index) => (

@@ -539,7 +539,7 @@ export default function EditTryoutPage({ params }) {
                           </div>
                           <h3 className="text-xl font-bold text-on-surface mb-2">Pilih atau Buat Soal</h3>
                           <p className="text-slate-500 max-w-sm text-sm">
-                            Pilih soal dari daftar di sebelah kiri, atau klik <strong className="text-primary">"Buat Soal"</strong> untuk menambahkan pertanyaan baru ke {selectedPaket.name}.
+                            Pilih soal dari daftar di sebelah kiri, atau klik <strong className="text-primary">&quot;Buat Soal&quot;</strong> untuk menambahkan pertanyaan baru ke {selectedPaket.name}.
                           </p>
                         </div>
                       )}
