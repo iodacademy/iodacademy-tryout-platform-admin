@@ -176,7 +176,7 @@ export default function TryoutForm({ initialData = null, isEdit = false }) {
           </label>
           <div className="flex flex-col gap-3">
             {coverPreview && (
-              <div className="w-full max-w-sm aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-50 relative group shadow-sm">
+              <div className="w-full max-w-[280px] aspect-[92/100] rounded-xl overflow-hidden border border-slate-200 bg-slate-50 relative group shadow-sm">
                 <img src={coverPreview} alt="Cover Preview" className="w-full h-full object-cover" />
                 <button
                   type="button"
@@ -207,7 +207,7 @@ export default function TryoutForm({ initialData = null, isEdit = false }) {
                   cursor-pointer"
               />
               <p className="text-xs text-slate-500 mt-2 ml-1">
-                <strong>Rekomendasi:</strong> Rasio 16:9 (cth. 800x450px). Format JPG, PNG, WEBP. Maks 2MB.
+                <strong>Rekomendasi:</strong> Rasio 0.92:1 (cth. 460x500px atau 920x1000px). Format JPG, PNG, WEBP. Maks 2MB.
               </p>
             </div>
           </div>
