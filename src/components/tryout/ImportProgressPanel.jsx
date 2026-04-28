@@ -128,7 +128,7 @@ export default function ImportProgressPanel() {
   // Minimized pill view
   if (!isPanelExpanded) {
     return (
-      <div className="fixed bottom-6 right-6 z-[99999] animate-in slide-in-from-bottom-4 duration-300">
+      <div className="fixed bottom-24 right-6 z-[99999] animate-in slide-in-from-bottom-4 duration-300">
         <button
           onClick={() => setIsPanelExpanded(true)}
           className="group flex items-center gap-3 bg-white/95 backdrop-blur-xl border border-slate-200/80 shadow-xl shadow-black/10 rounded-2xl px-4 py-3 hover:shadow-2xl hover:scale-[1.02] transition-all duration-300 cursor-pointer"
@@ -186,7 +186,7 @@ export default function ImportProgressPanel() {
   return (
     <div
       ref={panelRef}
-      className="fixed bottom-6 right-6 z-[99999] w-[380px] max-h-[70vh] flex flex-col bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-2xl shadow-2xl shadow-black/15 animate-in slide-in-from-bottom-4 zoom-in-95 duration-300 overflow-hidden"
+      className="fixed bottom-24 right-6 z-[99999] w-[380px] max-h-[60vh] flex flex-col bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-2xl shadow-2xl shadow-black/15 animate-in slide-in-from-bottom-4 zoom-in-95 duration-300 overflow-hidden"
     >
       {/* Panel Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white">
