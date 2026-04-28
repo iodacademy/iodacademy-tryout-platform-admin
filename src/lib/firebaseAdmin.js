@@ -16,10 +16,20 @@ const initializeFirebaseAdmin = () => {
       return getApp();
     }
 
-    if (privateKey.startsWith('"') && privateKey.endsWith('"')) {
-      privateKey = privateKey.substring(1, privateKey.length - 1);
+    if (privateKey && !privateKey.includes('BEGIN PRIVATE KEY')) {
+      try {
+        privateKey = Buffer.from(privateKey, 'base64').toString('utf-8');
+      } catch (e) {
+        // Fallback
+      }
+    } else if (privateKey) {
+      if (privateKey.startsWith('"') && privateKey.endsWith('"')) {
+        privateKey = privateKey.substring(1, privateKey.length - 1);
+      }
+      privateKey = privateKey.replace(/\\n/g, '\n');
     }
-    const formattedKey = privateKey.replace(/\\n/g, '\n');
+
+    const formattedKey = privateKey;
 
     return initializeApp({
       credential: cert({
