@@ -11,6 +11,7 @@ export default function AdminLayout({ children }) {
   const [role, setRole] = useState("admin_lms"); // Default to lower role until loaded
   const [userData, setUserData] = useState(null);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
@@ -35,10 +36,10 @@ export default function AdminLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <Sidebar role={role} isMinimized={isMinimized} setIsMinimized={setIsMinimized} />
-      <div className={`flex-1 flex flex-col min-h-screen transition-all duration-300 ${isMinimized ? 'ml-20' : 'ml-64'}`}>
-        <TopBar userData={userData} isMinimized={isMinimized} />
-        <main className="flex-1 pt-24 px-container-margin pb-container-margin animate-in fade-in duration-500">
+      <Sidebar role={role} isMinimized={isMinimized} setIsMinimized={setIsMinimized} isMobileOpen={isMobileOpen} setIsMobileOpen={setIsMobileOpen} />
+      <div className={`flex-1 flex flex-col min-h-screen transition-all duration-300 ${isMinimized ? 'lg:ml-20' : 'lg:ml-64'}`}>
+        <TopBar userData={userData} isMinimized={isMinimized} setIsMobileOpen={setIsMobileOpen} />
+        <main className="flex-1 pt-24 px-4 lg:px-container-margin pb-container-margin animate-in fade-in duration-500">
           {children}
         </main>
       </div>

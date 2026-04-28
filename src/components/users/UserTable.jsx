@@ -100,7 +100,7 @@ export default function UserTable() {
               <input id="swal-unit" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-primary text-sm" placeholder="Koperasi / Desa">
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Kuota Awal</label>
+              <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Diamond Awal</label>
               <input id="swal-quota" type="number" value="1" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-primary text-sm">
             </div>
           </div>
@@ -239,12 +239,12 @@ export default function UserTable() {
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left">
+        <table className="w-full text-left responsive-table">
           <thead className="bg-surface-container/30">
             <tr>
               <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Pengguna</th>
               <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Institusi</th>
-              <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Sisa Kuota</th>
+              <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Diamond Tersisa</th>
               <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
               <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Aksi</th>
             </tr>

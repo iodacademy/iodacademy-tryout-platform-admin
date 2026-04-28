@@ -3,15 +3,16 @@ module.exports = {
   content: [
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/lib/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#2563EB', // blue-600 (Lebih segar & premium)
-          hover: '#3B82F6',   // blue-500
-          dark: '#1E40AF',    // blue-800
-          deeper: '#1E3A8A',  // blue-900
+          DEFAULT: '#1d4ed8', // blue-700 (Sesuai keputusan, Biru Sedang)
+          hover: '#1e40af',   // blue-800
+          dark: '#1e3a8a',    // blue-900
+          deeper: '#172554',  // blue-950
         },
         "brand-red": {
           DEFAULT: '#F43F5E', // Rose 500 (Lebih modern dari red standar)

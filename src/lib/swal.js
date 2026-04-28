@@ -3,6 +3,7 @@ import Swal from 'sweetalert2';
 // Custom themed SweetAlert instance
 const Swal2 = Swal.mixin({
   customClass: {
+    container: '!z-[100000]',
     popup: '!rounded-2xl !shadow-2xl !border !border-white/60 !backdrop-blur-md !bg-white/90 !font-sans',
     title: '!text-slate-800 !font-extrabold !text-lg',
     htmlContainer: '!text-slate-500 !text-sm',
@@ -62,6 +63,7 @@ export const showToast = ({ title, icon = 'success' }) => {
     timer: 2500,
     timerProgressBar: true,
     customClass: {
+      container: '!z-[100000]',
       popup: '!rounded-xl !shadow-lg !border !border-white/60 !font-sans !text-sm !font-bold',
     },
   });
@@ -77,6 +79,10 @@ export const showLoading = ({ title, text }) => {
       Swal2.showLoading();
     },
   });
+};
+
+export const closeSwal = () => {
+  Swal2.close();
 };
 
 export default Swal2;

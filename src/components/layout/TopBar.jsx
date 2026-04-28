@@ -7,7 +7,7 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 
-export default function TopBar({ userData, isMinimized }) {
+export default function TopBar({ userData, isMinimized, setIsMobileOpen }) {
   const pathname = usePathname();
   const [tryoutInfo, setTryoutInfo] = useState(null);
   const [paketInfo, setPaketInfo] = useState(null);
@@ -99,9 +99,16 @@ export default function TopBar({ userData, isMinimized }) {
     : "AD";
 
   return (
-    <header className={`fixed top-0 right-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200/50 shadow-sm font-sans antialiased transition-all duration-300 ${isMinimized ? 'w-[calc(100%-5rem)]' : 'w-[calc(100%-16rem)]'}`}>
-      <div className="flex justify-between items-center h-16 px-6">
-        <div className="flex-1 flex items-center gap-6 overflow-hidden">
+    <header className={`fixed top-0 right-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200/50 shadow-sm font-sans antialiased transition-all duration-300 w-full ${isMinimized ? 'lg:w-[calc(100%-5rem)]' : 'lg:w-[calc(100%-16rem)]'}`}>
+      <div className="flex justify-between items-center h-16 px-4 lg:px-6">
+        <div className="flex-1 flex items-center gap-4 lg:gap-6 overflow-hidden">
+          {/* Hamburger button for mobile */}
+          <button 
+            className="lg:hidden p-2 -ml-2 text-slate-500 hover:text-primary transition-colors flex items-center justify-center"
+            onClick={() => setIsMobileOpen?.(prev => !prev)}
+          >
+            <span className="material-symbols-outlined">menu</span>
+          </button>
           {tryoutInfo ? (
             <>
               {/* Info Tryout (Kiri) */}
@@ -113,10 +120,10 @@ export default function TopBar({ userData, isMinimized }) {
                   <span className="material-symbols-outlined text-[18px] group-hover:-translate-x-0.5 transition-transform">arrow_back</span>
                 </Link>
                 <div className="flex flex-col">
-                  <h1 className="text-[11px] font-black text-slate-800 uppercase italic truncate max-w-[120px] leading-none">
+                  <h1 className="text-[11px] font-black text-slate-800 uppercase italic truncate max-w-[150px] leading-none">
                     {tryoutInfo.name}
                   </h1>
-                  <p className="text-[9px] font-bold text-slate-400 mt-1 uppercase tracking-tighter">ID: {tryoutInfo.id}</p>
+                  <p className="text-[9px] font-bold text-slate-400 mt-1 uppercase tracking-tighter truncate max-w-[150px]">ID: {tryoutInfo.id}</p>
                 </div>
               </div>
 

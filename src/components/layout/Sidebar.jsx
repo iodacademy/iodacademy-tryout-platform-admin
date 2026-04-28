@@ -4,10 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { showConfirm } from "@/lib/swal";
+import Logo from "@/components/ui/Logo";
 import { auth } from "@/lib/firebase";
 import { signOut } from "firebase/auth";
 
-export default function Sidebar({ role, isMinimized, setIsMinimized }) {
+export default function Sidebar({ role, isMinimized, setIsMinimized, isMobileOpen, setIsMobileOpen }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -66,7 +67,7 @@ export default function Sidebar({ role, isMinimized, setIsMinimized }) {
       subMenus: [
         { name: "Dashboard Sales", href: "/admin/dashboard-sales" },
         { name: "Transaction", href: "/admin/transactions" },
-        { name: "Manajemen Paket", href: "/admin/packages" },
+        { name: "Paket Diamond", href: "/admin/packages" },
       ]
     },
     
@@ -111,21 +112,27 @@ export default function Sidebar({ role, isMinimized, setIsMinimized }) {
   };
 
   return (
-    <nav className={`fixed left-0 top-0 h-screen z-50 bg-white/80 backdrop-blur-xl border-r border-slate-200/50 shadow-2xl flex flex-col transition-all duration-300 ${isMinimized ? 'w-20' : 'w-64'}`}>
-      <div className={`mb-6 flex items-center justify-between transition-all duration-300 ${isMinimized ? 'flex-col gap-4 px-0 pt-6' : 'px-6 pt-8'}`}>
-        <div className={`transition-all duration-300 ${isMinimized ? 'opacity-0 scale-50 h-0 w-0' : 'opacity-100 scale-100'}`}>
+    <>
+      {isMobileOpen && (
+        <div 
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 lg:hidden"
+          onClick={() => setIsMobileOpen(false)}
+        />
+      )}
+      <nav className={`fixed left-0 top-0 h-screen z-50 bg-white/80 backdrop-blur-xl border-r border-slate-200/50 shadow-2xl flex flex-col transition-transform duration-300 lg:transition-all ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} ${isMinimized ? 'lg:w-20 w-64' : 'w-64'}`}>
+        <div className={`h-[88px] w-full border-b border-slate-100 flex-none flex items-center justify-center relative mb-6`}>
+        <div className={`transition-all duration-300 flex items-center justify-center ${isMinimized ? 'opacity-0 scale-50 h-0 w-0' : 'opacity-100 scale-100 w-full'}`}>
           {!isMinimized && (
-            <>
-              <h1 className="text-3xl font-black bg-clip-text text-transparent bg-gradient-to-r from-primary to-blue-400 font-sans leading-tight tracking-tighter">Tryoutin</h1>
-              <p className="text-[10px] font-medium text-slate-400 lowercase tracking-widest -mt-1.5 ml-10 italic opacity-80">by Ioda Academy</p>
-            </>
+            <div className="w-40">
+              <Logo variant="default" className="w-full h-auto" />
+            </div>
           )}
         </div>
         <button 
           onClick={() => setIsMinimized(!isMinimized)}
-          className={`w-8 h-8 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center hover:bg-primary hover:text-white transition-all shadow-sm ${isMinimized ? '' : ''}`}
+          className={`absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center hover:bg-primary hover:text-white transition-all shadow-sm z-50`}
         >
-          <span className="material-symbols-outlined text-[18px]">{isMinimized ? 'last_page' : 'first_page'}</span>
+          <span className="material-symbols-outlined text-[18px]">{isMinimized ? 'chevron_right' : 'chevron_left'}</span>
         </button>
       </div>
       
@@ -285,5 +292,6 @@ export default function Sidebar({ role, isMinimized, setIsMinimized }) {
         </button>
       </div>
     </nav>
+    </>
   );
 }

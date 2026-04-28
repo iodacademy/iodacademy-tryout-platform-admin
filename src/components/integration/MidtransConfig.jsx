@@ -1,19 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Button from "@/components/ui/Button";
+import { db } from "@/lib/firebase";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import Swal from "sweetalert2";
 
 export default function MidtransConfig() {
-  const [isSandbox, setIsSandbox] = useState(true);
-  const [showServerKey, setShowServerKey] = useState(false);
+  const [mode, setMode] = useState("sandbox");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [config, setConfig] = useState({
-    sandbox: { clientKey: "SB-Mid-client-XXXXXXXXXXXX", serverKey: "SB-Mid-server-XXXXXXXXXXXX" },
-    production: { clientKey: "Mid-client-XXXXXXXXXXXX", serverKey: "Mid-server-XXXXXXXXXXXX" },
-  });
+  const [lastSaved, setLastSaved] = useState("");
 
-  const env = isSandbox ? "sandbox" : "production";
-  const webhookUrl = "https://tryoutin.ioda.academy/api/midtrans/webhook";
+  const webhookUrl = "https://tryoutin.iodacademy.id/api/midtrans/webhook";
+
+  useEffect(() => {
+    const fetchMode = async () => {
+      try {
+        const snap = await getDoc(doc(db, "settings", "midtrans"));
+        if (snap.exists()) {
+          setMode(snap.data().mode || "sandbox");
+          const ts = snap.data().updatedAt?.toDate();
+          if (ts) setLastSaved(ts.toLocaleString("id-ID"));
+        }
+      } catch (err) {
+        console.error("Gagal memuat konfigurasi Midtrans:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchMode();
+  }, []);
+
+  const handleSave = async (selectedMode) => {
+    setSaving(true);
+    try {
+      await setDoc(doc(db, "settings", "midtrans"), {
+        mode: selectedMode,
+        updatedAt: serverTimestamp(),
+      });
+      setMode(selectedMode);
+      setLastSaved(new Date().toLocaleString("id-ID"));
+      Swal.fire({
+        title: "Berhasil",
+        text: `Mode Midtrans diubah ke ${selectedMode === "production" ? "Production (Live)" : "Sandbox (Testing)"}`,
+        icon: "success",
+        confirmButtonColor: "#3085d6"
+      });
+    } catch (err) {
+      console.error("Firestore Error:", err);
+      Swal.fire({
+        title: "Gagal Menyimpan",
+        text: `Error: ${err.message}. Pastikan koneksi lancar dan Rules Firestore mengizinkan akses tulis.`,
+        icon: "error",
+        confirmButtonColor: "#d33"
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(webhookUrl).then(() => {
@@ -22,94 +68,89 @@ export default function MidtransConfig() {
     });
   };
 
-  const handleSave = () => {
-    alert(`✅ Konfigurasi Midtrans (${isSandbox ? "Sandbox" : "Production"}) berhasil disimpan (simulasi).\nIntegrasi Firebase akan ditambahkan di Fase 2.`);
-  };
+  if (loading) {
+    return (
+      <div className="flex items-center gap-3 py-10 text-slate-400">
+        <span className="material-symbols-outlined animate-spin text-[24px]">progress_activity</span>
+        Memuat konfigurasi Midtrans...
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl space-y-6">
-      {/* Environment Toggle */}
+      {/* Mode Toggle */}
       <div className="glass-panel rounded-2xl p-6 space-y-4">
-        <h2 className="text-lg font-bold text-on-surface">Lingkungan (Environment)</h2>
-        <p className="text-sm text-slate-500">Pilih mode aktif untuk transaksi pembayaran. Pastikan kamu menggunakan Sandbox saat testing.</p>
-        
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-on-surface">Lingkungan (Environment)</h2>
+            <p className="text-sm text-slate-500 mt-0.5">Pilih mode aktif untuk transaksi pembayaran.</p>
+          </div>
+          {/* Status badge */}
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${
+            mode === "production"
+              ? "bg-green-100 text-green-700"
+              : "bg-orange-100 text-orange-700"
+          }`}>
+            <span className={`w-2 h-2 rounded-full ${mode === "production" ? "bg-green-500" : "bg-orange-500"} animate-pulse`} />
+            {mode === "production" ? "Production Aktif" : "Sandbox Aktif"}
+          </span>
+        </div>
+
         <div className="flex items-center gap-4 p-4 rounded-xl bg-white/40 border-2 border-white/60">
           <button
-            onClick={() => setIsSandbox(true)}
-            className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all ${
-              isSandbox ? "bg-orange-500 text-white shadow-md" : "bg-white/60 text-slate-400 hover:bg-white"
+            onClick={() => !saving && handleSave("sandbox")}
+            disabled={saving || mode === "sandbox"}
+            className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all disabled:opacity-60 ${
+              mode === "sandbox"
+                ? "bg-orange-500 text-white shadow-md cursor-default"
+                : "bg-white/60 text-slate-400 hover:bg-orange-50 hover:text-orange-600"
             }`}
           >
-            🧪 Sandbox (Testing)
+            {saving && mode !== "sandbox" ? (
+              <span className="flex items-center justify-center gap-2">
+                <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span> Menyimpan...
+              </span>
+            ) : "🧪 Sandbox (Testing)"}
           </button>
           <button
-            onClick={() => setIsSandbox(false)}
-            className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all ${
-              !isSandbox ? "bg-green-600 text-white shadow-md" : "bg-white/60 text-slate-400 hover:bg-white"
+            onClick={() => !saving && handleSave("production")}
+            disabled={saving || mode === "production"}
+            className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all disabled:opacity-60 ${
+              mode === "production"
+                ? "bg-green-600 text-white shadow-md cursor-default"
+                : "bg-white/60 text-slate-400 hover:bg-green-50 hover:text-green-700"
             }`}
           >
-            🚀 Production (Live)
+            {saving && mode !== "production" ? (
+              <span className="flex items-center justify-center gap-2">
+                <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span> Menyimpan...
+              </span>
+            ) : "🚀 Production (Live)"}
           </button>
         </div>
 
-        {!isSandbox && (
+        {mode === "production" && (
           <div className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
             <span className="material-symbols-outlined text-[20px] flex-shrink-0 mt-0.5">warning</span>
-            <span><strong>Perhatian!</strong> Mode Production aktif. Transaksi yang terjadi akan memproses uang nyata dari pengguna.</span>
+            <span><strong>Perhatian!</strong> Mode Production aktif. Setiap transaksi akan memproses <strong>uang nyata</strong> dari pengguna.</span>
           </div>
+        )}
+
+        {lastSaved && (
+          <p className="text-xs text-slate-400 text-right">
+            Terakhir diubah: {lastSaved}
+          </p>
         )}
       </div>
 
-      {/* Keys Configuration */}
-      <div className="glass-panel rounded-2xl p-6 space-y-4">
-        <h2 className="text-lg font-bold text-on-surface">
-          API Keys — {isSandbox ? "🧪 Sandbox" : "🚀 Production"}
-        </h2>
 
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">Client Key</label>
-            <input
-              type="text"
-              value={config[env].clientKey}
-              onChange={(e) => setConfig((prev) => ({ ...prev, [env]: { ...prev[env], clientKey: e.target.value } }))}
-              className="w-full rounded-lg px-4 py-2.5 text-on-surface border-2 border-slate-300 bg-white/60 focus:bg-white focus:border-primary transition-all outline-none text-sm font-mono"
-            />
-            <p className="text-xs text-slate-400 mt-1">Digunakan di sisi Frontend (browser) untuk inisialisasi Midtrans Snap.</p>
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">Server Key</label>
-            <div className="relative">
-              <input
-                type={showServerKey ? "text" : "password"}
-                value={config[env].serverKey}
-                onChange={(e) => setConfig((prev) => ({ ...prev, [env]: { ...prev[env], serverKey: e.target.value } }))}
-                className="w-full rounded-lg px-4 py-2.5 pr-12 text-on-surface border-2 border-slate-300 bg-white/60 focus:bg-white focus:border-primary transition-all outline-none text-sm font-mono"
-              />
-              <button
-                onClick={() => setShowServerKey((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <span className="material-symbols-outlined text-[20px]">{showServerKey ? "visibility_off" : "visibility"}</span>
-              </button>
-            </div>
-            <p className="text-xs text-red-500 mt-1 font-semibold">⚠️ Jangan pernah membagikan Server Key ini kepada siapapun.</p>
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-2">
-          <Button variant="primary" onClick={handleSave} className="shadow-lg shadow-primary/20">
-            <span className="material-symbols-outlined mr-2 text-[18px]">save</span>
-            Simpan Konfigurasi
-          </Button>
-        </div>
-      </div>
 
       {/* Webhook URL */}
       <div className="glass-panel rounded-2xl p-6 space-y-4">
         <h2 className="text-lg font-bold text-on-surface">URL Webhook</h2>
         <p className="text-sm text-slate-500">
-          Salin URL ini dan pasang di <strong>Dashboard Midtrans → Settings → Configuration → Payment Notification URL</strong>.
+          Salin URL ini dan pasang di <strong>Dashboard Midtrans → Settings → Configuration → Payment Notification URL</strong>. Berlaku untuk Sandbox maupun Production.
         </p>
         <div className="flex items-center gap-2 bg-slate-900 rounded-xl px-4 py-3">
           <span className="text-green-400 font-mono text-sm flex-1 select-all">{webhookUrl}</span>

@@ -77,7 +77,7 @@ export default function TransactionTable({ initialStatus = "all" }) {
     e.stopPropagation();
     const result = await showConfirm({
       title: "Aktivasi Manual?",
-      text: `Aktifkan akses "${trx.itemName}" untuk ${trx.userEmail} secara manual?\nAksi ini akan mengubah status jadi Sukses dan langsung menambahkan kuota/akses ke akun siswa.`,
+      text: `Aktifkan akses "${trx.itemName}" untuk ${trx.userEmail} secara manual?\nAksi ini akan mengubah status jadi Sukses dan langsung menambahkan Diamond/akses ke akun siswa.`,
       confirmText: "Ya, Aktifkan Sekarang",
       cancelText: "Batal",
       icon: "warning",
@@ -120,7 +120,7 @@ export default function TransactionTable({ initialStatus = "all" }) {
         });
       }
 
-      showToast({ title: "Aktivasi berhasil! Kuota/akses telah diberikan ke siswa.", icon: "success" });
+      showToast({ title: "Aktivasi berhasil! Diamond/akses telah diberikan ke siswa.", icon: "success" });
     } catch (err) {
       showError({ title: "Gagal Aktivasi", text: err.message });
     }
@@ -176,7 +176,7 @@ export default function TransactionTable({ initialStatus = "all" }) {
 
       {/* Table */}
       <div className="overflow-auto flex-1 custom-scrollbar">
-        <table className="w-full text-sm text-left">
+        <table className="w-full text-sm text-left responsive-table">
           <thead className="bg-white/40 text-slate-600 font-semibold border-b border-white/60 sticky top-0">
             <tr>
               <th className="px-6 py-4">Order ID</th>

@@ -6,7 +6,6 @@ export default function ToolsSettingsPage() {
     <div className="space-y-6">
       <PageHeader 
         title="Developer Tools" 
-        subtitle="Alat bantu untuk pengujian database dan simulasi pembayaran."
       />
       <ToolsPanel />
     </div>

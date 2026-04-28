@@ -8,7 +8,12 @@
 @layer base {
   body {
     @apply bg-background text-on-surface font-sans min-h-screen antialiased transition-colors duration-300;
+    font-size: 12px;
   }
+  h1 { @apply text-[20px] lg:text-[24px] font-bold; }
+  h2 { @apply text-[18px] lg:text-[20px] font-bold; }
+  .text-sub { font-size: 10px; }
+  .text-sub-sub { font-size: 9px; }
 }
 
 @layer utilities {
@@ -25,6 +30,28 @@
     word-wrap: normal;
     direction: ltr;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Responsive Table to Cards on Mobile */
+  @media (max-width: 1024px) {
+    .responsive-table thead {
+      display: none;
+    }
+    .responsive-table tbody, .responsive-table tr, .responsive-table td {
+      display: block;
+      width: 100%;
+    }
+    .responsive-table tr {
+      @apply mb-4 p-4 bg-white/40 backdrop-blur-md border border-slate-200/50 rounded-xl shadow-sm relative;
+    }
+    .responsive-table td {
+      @apply flex flex-col items-start;
+      border: none;
+      padding: 0.5rem 0;
+    }
+    .responsive-table td:last-child {
+      @apply mt-3 pt-3 border-t border-slate-200/50 flex-row justify-end items-center;
+    }
   }
 }
 

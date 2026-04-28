@@ -62,7 +62,7 @@ export default function PackageEditPanel({ pkg, onClose, onSave, onDelete }) {
         {/* Kuota & Durasi */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">Kuota Tryout (Jumlah Paket)</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Diamond (Jumlah Tryout)</label>
             <input type="number" value={form.quotaAmount || 0} onChange={(e) => handleChange("quotaAmount", parseInt(e.target.value))} className={inputClass} min={1} />
           </div>
           <div>

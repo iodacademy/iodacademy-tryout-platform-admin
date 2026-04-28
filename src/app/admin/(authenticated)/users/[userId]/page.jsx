@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot, updateDoc, increment, serverTimestamp, collection, writeBatch, deleteDoc } from "firebase/firestore";
+import { doc, onSnapshot, updateDoc, increment, serverTimestamp, collection, writeBatch, deleteDoc, query, where, getDocs } from "firebase/firestore";
 import { showToast, showError, showConfirm } from "@/lib/swal";
 import UserDetailCard from "@/components/users/UserDetailCard";
 import QuotaCorrectionModal from "@/components/users/QuotaCorrectionModal";
@@ -97,17 +97,19 @@ export default function UserDetailPage({ params }) {
         totalQuotaEarned: amount > 0 ? increment(amount) : increment(0),
         updatedAt: serverTimestamp(),
       });
-      showToast({ title: `Kuota berhasil dikoreksi (${amount > 0 ? "+" : ""}${amount} TO)`, icon: "success" });
+      showToast({ title: `Diamond berhasil dikoreksi (${amount > 0 ? "+" : ""}${amount} 💎)`, icon: "success" });
     } catch (err) {
       throw err; // Let modal handle the error display
     }
   };
 
   const handleResetTryout = async (activeTryout) => {
+    const refundAmount = activeTryout.assignedPakets?.length || activeTryout.quotaUsed || 1;
     const result = await showConfirm({
       title: "Reset Aktivasi Tryout?",
-      text: `Akses siswa ke "${activeTryout.id}" akan dihapus dan 1 kuota akan dikembalikan ke saldo siswa.`,
-      confirmText: "Ya, Reset Sekarang",
+      text: `Akses siswa ke "${activeTryout.id}" akan dihapus dan ${refundAmount} Diamond akan dikembalikan ke saldo siswa.`,
+      confirmText: "Ya, Reset & Kembalikan Diamond",
+      cancelText: "Batal",
       icon: "warning",
       confirmColor: "#ef4444",
     });
@@ -122,20 +124,31 @@ export default function UserDetailPage({ params }) {
 
     setIsResetting(activeTryout.id);
     try {
+      // Ambil seluruh sesi terkait tryout ini untuk dihapus (agar benar-benar bersih seperti baru)
+      const sessionsQuery = query(
+        collection(db, "users", targetId, "tryoutSessions"),
+        where("tryoutId", "==", activeTryout.id)
+      );
+      const sessionsSnap = await getDocs(sessionsQuery);
+
       const batch = writeBatch(db);
       
-      // 1. Hapus dokumen aktivasi
+      // 1. Hapus semua riwayat pengerjaan
+      sessionsSnap.forEach((docSnap) => {
+        batch.delete(docSnap.ref);
+      });
+
+      // 2. Hapus dokumen aktivasi utama
       batch.delete(doc(db, "users", targetId, "activeTryouts", activeTryout.id));
       
-      // 2. Kembalikan kuota (jika ada quotaSpent, gunakan itu, default 1)
-      const refundAmount = activeTryout.quotaUsed || 1;
+      // 3. Kembalikan kuota
       batch.update(doc(db, "users", targetId), {
         tryoutQuota: increment(refundAmount),
         updatedAt: serverTimestamp(),
       });
       
       await batch.commit();
-      showToast({ title: "Tryout berhasil di-reset & kuota dikembalikan", icon: "success" });
+      showToast({ title: "Tryout berhasil di-reset & Diamond dikembalikan", icon: "success" });
     } catch (err) {
       showError({ title: "Gagal", text: err.message || "Terjadi kesalahan saat reset tryout" });
     } finally {
@@ -208,8 +221,8 @@ export default function UserDetailPage({ params }) {
 
         <div className="flex items-center gap-3">
           <Button variant="primary" onClick={() => setIsQuotaModalOpen(true)}>
-            <span className="material-symbols-outlined text-[18px]">edit_document</span>
-            Koreksi Kuota
+            <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+            Koreksi Diamond
           </Button>
           <Button
             variant="danger"
@@ -240,7 +253,7 @@ export default function UserDetailPage({ params }) {
         <div className="lg:col-span-8 flex flex-col gap-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <StatCard
-              title="Sisa Kuota Tryout"
+              title="Diamond Tersisa"
               value={user.tryoutQuota ?? 0}
               subtitle="TO tersisa"
               icon="confirmation_number"
@@ -248,7 +261,7 @@ export default function UserDetailPage({ params }) {
               updatedAt={user.updatedAt}
             />
             <StatCard
-              title="Total Kuota Diperoleh"
+              title="Total Diamond Diperoleh"
               value={user.totalQuotaEarned ?? 0}
               subtitle="TO all time"
               icon="workspace_premium"
@@ -285,7 +298,6 @@ export default function UserDetailPage({ params }) {
                     <tr className="bg-slate-50/50">
                       <th className="px-6 py-3 font-bold text-slate-500 uppercase tracking-wider text-[10px]">ID Tryout</th>
                       <th className="px-6 py-3 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Tanggal Aktif</th>
-                      <th className="px-6 py-3 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Percobaan</th>
                       <th className="px-6 py-3 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Aksi</th>
                     </tr>
                   </thead>
@@ -300,11 +312,6 @@ export default function UserDetailPage({ params }) {
                         </td>
                         <td className="px-6 py-4 text-slate-500 font-medium">
                           {at.activatedAt?.toDate().toLocaleDateString("id-ID") || "-"}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold text-xs">
-                            {at.attemptCount || 0}x
-                          </span>
                         </td>
                         <td className="px-6 py-4">
                           <button

@@ -11,6 +11,7 @@ import {
   deleteDoc,
   getDocs,
   serverTimestamp,
+  writeBatch
 } from "firebase/firestore";
 import { showConfirm, showError, showToast } from "@/lib/swal";
 
@@ -29,7 +30,7 @@ export default function PacketSelector({ tryoutId, onSelectPaket }) {
       const snap = await getDocs(paketsRef);
       const list = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+        .sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { numeric: true }));
       setPakets(list);
       
       // Sync counts
@@ -57,7 +58,7 @@ export default function PacketSelector({ tryoutId, onSelectPaket }) {
       (snap) => {
         const list = snap.docs
           .map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+          .sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { numeric: true }));
         
         console.log(`Paket updated: ${list.length} found`);
         setPakets(list);
@@ -131,6 +132,7 @@ export default function PacketSelector({ tryoutId, onSelectPaket }) {
       showError({ title: "Gagal Menghapus", text: err.message });
     }
   };
+
     const router = useRouter();
     const handleSelect = (paket) => {
       router.push(`/admin/tryout/${tryoutId}?tab=questions&paketId=${paket.id}`);
@@ -188,7 +190,7 @@ export default function PacketSelector({ tryoutId, onSelectPaket }) {
               </div>
 
               {/* Name */}
-              <span className="font-extrabold text-slate-700 text-sm group-hover:text-primary transition-colors tracking-tight">
+              <span className="font-extrabold text-slate-700 text-sm group-hover:text-primary transition-colors tracking-tight text-center">
                 {paket.name}
               </span>
 

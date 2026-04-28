@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { showError } from "@/lib/swal";
+import Logo from "@/components/ui/Logo";
 
 import { auth } from "@/lib/firebase";
 import { signInWithCustomToken } from "firebase/auth";
@@ -90,12 +91,11 @@ export default function LoginPage() {
       <div className="w-full max-w-md px-6 relative z-10">
         <div className="bg-white/80 backdrop-blur-xl rounded-[2.5rem] p-10 shadow-2xl border border-white/60">
           {/* Logo */}
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl shadow-primary/30 rotate-3">
-              <span className="material-symbols-outlined text-white text-3xl">lock</span>
+          <div className="flex flex-col items-center justify-center mb-8">
+            <div className="w-48 mb-4">
+              <Logo variant="default" className="w-full h-auto" />
             </div>
-            <h1 className="text-2xl font-extrabold text-slate-800">Admin Access</h1>
-            <p className="text-slate-400 text-sm mt-1">Tryoutin · IODA Academy</p>
+            <h1 className="text-xl font-bold text-slate-800 mt-2">Admin Access</h1>
           </div>
 
           {/* Input */}

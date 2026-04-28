@@ -183,7 +183,7 @@ export default function TryoutTable() {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left">
+        <table className="w-full text-left responsive-table">
           <thead className="bg-surface-container/30">
             <tr>
               <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Nama Tryout</th>

@@ -7,12 +7,14 @@ import { showToast, showError, showConfirm } from "@/lib/swal";
 import Button from "@/components/ui/Button";
 import PackageCard from "@/components/packages/PackageCard";
 import PackageEditPanel from "@/components/packages/PackageEditPanel";
+import BulkImportPackagesModal from "@/components/packages/BulkImportPackagesModal";
 import PageHeader from "@/components/ui/PageHeader";
 
 export default function PackagesSettingsPage() {
   const [packages, setPackages] = useState([]);
   const [selectedPkg, setSelectedPkg] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   // Fetch Packages dari Firestore
   useEffect(() => {
@@ -112,10 +114,16 @@ export default function PackagesSettingsPage() {
         title="Manajemen Paket" 
         subtitle="Konfigurasi paket langganan. Klik kartu untuk mengedit atau tambah paket baru."
       >
-        <Button variant="primary" onClick={handleAddNew} className="shadow-lg shadow-primary/30 flex items-center gap-2">
-          <span className="material-symbols-outlined text-[20px]">add_circle</span>
-          Tambah Paket Baru
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button variant="secondary" onClick={() => setShowImportModal(true)} className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-[20px]">upload_file</span>
+            Import Excel
+          </Button>
+          <Button variant="primary" onClick={handleAddNew} className="shadow-lg shadow-primary/30 flex items-center gap-2">
+            <span className="material-symbols-outlined text-[20px]">add_circle</span>
+            Tambah Paket Baru
+          </Button>
+        </div>
       </PageHeader>
 
       {/* Split Layout */}
@@ -160,6 +168,11 @@ export default function PackagesSettingsPage() {
           </div>
         )}
       </div>
+
+      <BulkImportPackagesModal 
+        isOpen={showImportModal} 
+        onClose={() => setShowImportModal(false)} 
+      />
     </div>
   );
 }

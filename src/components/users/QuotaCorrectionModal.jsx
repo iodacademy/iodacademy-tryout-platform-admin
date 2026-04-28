@@ -24,14 +24,14 @@ export default function QuotaCorrectionModal({ isOpen, onClose, user, onSave }) 
       setReason("");
       onClose();
     } catch (err) {
-      showError({ title: "Gagal Koreksi Kuota", text: err.message });
+      showError({ title: "Gagal Koreksi Diamond", text: err.message });
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Koreksi Kuota Manual">
+    <Modal isOpen={isOpen} onClose={onClose} title="Koreksi Diamond Manual">
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* User Info */}
         <div className="bg-blue-50/50 rounded-lg p-4 border border-blue-100 flex justify-between items-center">
@@ -40,22 +40,22 @@ export default function QuotaCorrectionModal({ isOpen, onClose, user, onSave }) 
             <p className="font-semibold text-primary">{user.name || user.email}</p>
           </div>
           <div className="text-right">
-            <p className="text-sm text-slate-600">Kuota Saat Ini</p>
-            <p className="font-bold text-xl text-on-surface">{user.tryoutQuota ?? 0} TO</p>
+            <p className="text-sm text-slate-600">Diamond Saat Ini</p>
+            <p className="font-bold text-xl text-on-surface">{user.tryoutQuota ?? 0} 💎</p>
           </div>
         </div>
 
         {/* Preview */}
         {amount !== 0 && (
           <div className={`rounded-lg p-3 text-center text-sm font-semibold ${amount > 0 ? "bg-green-50 text-green-700 border border-green-200" : "bg-red-50 text-red-700 border border-red-200"}`}>
-            Kuota akan menjadi: <span className="text-lg font-bold">{(user.tryoutQuota ?? 0) + amount} TO</span>
+            Diamond akan menjadi: <span className="text-lg font-bold">{(user.tryoutQuota ?? 0) + amount} 💎</span>
           </div>
         )}
 
         {/* Amount Input */}
         <div>
           <label className="block text-sm font-semibold text-slate-600 mb-1.5 ml-1">
-            Penambahan / Pengurangan Kuota
+            Penambahan / Pengurangan Diamond
           </label>
           <input
             type="number"
@@ -65,7 +65,7 @@ export default function QuotaCorrectionModal({ isOpen, onClose, user, onSave }) 
             placeholder="Contoh: 5 atau -2"
           />
           <p className="text-xs text-slate-500 mt-1.5 ml-1">
-            Gunakan angka negatif untuk mengurangi kuota (contoh: -1).
+            Gunakan angka negatif untuk mengurangi Diamond (contoh: -1).
           </p>
         </div>
 

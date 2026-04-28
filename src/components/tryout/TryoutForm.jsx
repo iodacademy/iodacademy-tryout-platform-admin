@@ -11,6 +11,8 @@ import {
   doc, 
   serverTimestamp 
 } from "firebase/firestore";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { storage } from "@/lib/firebase";
 import Button from "@/components/ui/Button";
 import { showSuccess, showError, showToast } from "@/lib/swal";
 import { useRouter } from "next/navigation";
@@ -20,6 +22,8 @@ export default function TryoutForm({ initialData = null, isEdit = false }) {
   const [categories, setCategories] = useState([]);
   const [isLoadingCats, setIsLoadingCats] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [coverFile, setCoverFile] = useState(null);
+  const [coverPreview, setCoverPreview] = useState(initialData?.coverUrl || null);
   
   const [formData, setFormData] = useState(
     initialData || {
@@ -52,7 +56,25 @@ export default function TryoutForm({ initialData = null, isEdit = false }) {
   }, []);
 
   const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
+    const { name, value, type, checked, files } = e.target;
+    
+    if (type === 'file' && name === 'coverImage') {
+      const file = files[0];
+      if (file) {
+        if (file.size > 2 * 1024 * 1024) {
+          showError({ title: "Ukuran Terlalu Besar", text: "Ukuran gambar maksimal 2MB." });
+          e.target.value = null;
+          return;
+        }
+        setCoverFile(file);
+        setCoverPreview(URL.createObjectURL(file));
+      } else {
+        setCoverFile(null);
+        setCoverPreview(initialData?.coverUrl || null);
+      }
+      return;
+    }
+
     setFormData(prev => ({ 
       ...prev, 
       [name]: type === 'checkbox' ? checked : value 
@@ -78,8 +100,17 @@ export default function TryoutForm({ initialData = null, isEdit = false }) {
     try {
       // Find category name/slug for denormalization
       const selectedCat = categories.find(c => c.id === formData.categoryId);
+      let coverUrl = formData.coverUrl || initialData?.coverUrl || "";
+
+      if (coverFile) {
+        const storageRef = ref(storage, `tryout_covers/cover_${Date.now()}_${coverFile.name.replace(/[^a-zA-Z0-9.]/g, '')}`);
+        const uploadTask = await uploadBytesResumable(storageRef, coverFile);
+        coverUrl = await getDownloadURL(uploadTask.ref);
+      }
+
       const payload = {
         ...formData,
+        coverUrl,
         categoryName: selectedCat ? selectedCat.name : "",
         categorySlug: selectedCat ? selectedCat.slug : "",
         isDuplicateDraft: false,
@@ -137,6 +168,49 @@ export default function TryoutForm({ initialData = null, isEdit = false }) {
             className="glass-input w-full rounded-lg px-4 py-2.5 text-on-surface placeholder-slate-400 font-medium"
             placeholder="Contoh: Tryout CPNS SKD Premium Batch 1"
           />
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 mb-1.5 ml-1">
+            Gambar Cover Tryout
+          </label>
+          <div className="flex flex-col gap-3">
+            {coverPreview && (
+              <div className="w-full max-w-sm aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-50 relative group shadow-sm">
+                <img src={coverPreview} alt="Cover Preview" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCoverFile(null);
+                    setCoverPreview(null);
+                    setFormData(prev => ({...prev, coverUrl: ''}));
+                  }}
+                  className="absolute top-2 right-2 w-8 h-8 bg-red-600 text-white rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-700 shadow-md"
+                  title="Hapus Cover"
+                >
+                  <span className="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+              </div>
+            )}
+            <div>
+              <input 
+                type="file" 
+                name="coverImage"
+                accept="image/png, image/jpeg, image/webp"
+                onChange={handleChange}
+                className="block w-full text-sm text-slate-500
+                  file:mr-4 file:py-2.5 file:px-4
+                  file:rounded-xl file:border-0
+                  file:text-sm file:font-semibold
+                  file:bg-blue-50 file:text-blue-700
+                  hover:file:bg-blue-100 transition-colors
+                  cursor-pointer"
+              />
+              <p className="text-xs text-slate-500 mt-2 ml-1">
+                <strong>Rekomendasi:</strong> Rasio 16:9 (cth. 800x450px). Format JPG, PNG, WEBP. Maks 2MB.
+              </p>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
