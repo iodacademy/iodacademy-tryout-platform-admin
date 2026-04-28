@@ -2,7 +2,7 @@
 
 export default function FloatingSaveButton({ onClick, title = "Simpan Perubahan", type = "button" }) {
   return (
-    <div className="fixed bottom-10 right-8 z-50">
+    <div className="fixed bottom-10 right-8 z-50" data-floating-save>
       <button 
         type={type}
         title={title}

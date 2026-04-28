@@ -26,28 +26,22 @@ function JobCard({ job, onRemove }) {
 
   const statusConfig = {
     running: {
-      icon: null, // We use a custom spinner
-      color: "bg-blue-500",
+      icon: null,
       textColor: "text-blue-600",
       bgColor: "bg-blue-50",
       borderColor: "border-blue-200",
-      label: "Sedang Berjalan",
     },
     success: {
       icon: "check_circle",
-      color: "bg-emerald-500",
       textColor: "text-emerald-600",
       bgColor: "bg-emerald-50",
       borderColor: "border-emerald-200",
-      label: "Selesai",
     },
     error: {
       icon: "error",
-      color: "bg-red-500",
       textColor: "text-red-600",
       bgColor: "bg-red-50",
       borderColor: "border-red-200",
-      label: "Gagal",
     },
   };
 
@@ -57,7 +51,6 @@ function JobCard({ job, onRemove }) {
     <div
       className={`rounded-xl border ${config.borderColor} ${config.bgColor} p-3.5 transition-all duration-300 animate-in slide-in-from-bottom-2`}
     >
-      {/* Header */}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           {job.status === "running" ? (
@@ -85,7 +78,6 @@ function JobCard({ job, onRemove }) {
         )}
       </div>
 
-      {/* Progress Bar (only for running) */}
       {job.status === "running" && job.total > 0 && (
         <div className="mb-2">
           <div className="w-full h-2 bg-blue-100 rounded-full overflow-hidden">
@@ -99,7 +91,6 @@ function JobCard({ job, onRemove }) {
         </div>
       )}
 
-      {/* Message & Meta */}
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] text-slate-500 flex-1 min-w-0 truncate">{job.message}</p>
         <div className="flex items-center gap-2 shrink-0">
@@ -115,25 +106,50 @@ function JobCard({ job, onRemove }) {
   );
 }
 
+/**
+ * Detects if a floating save button is present on the page.
+ * Returns true if [data-floating-save] element exists.
+ */
+function useHasFloatingSave() {
+  const [hasSave, setHasSave] = useState(false);
+
+  useEffect(() => {
+    const check = () => setHasSave(!!document.querySelector("[data-floating-save]"));
+    check();
+
+    // Re-check on DOM changes (save button may mount/unmount on navigation)
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
+  return hasSave;
+}
+
 export default function ImportProgressPanel() {
   const { jobs, isPanelExpanded, setIsPanelExpanded, removeJob, clearCompletedJobs } = useImportProgress();
   const panelRef = useRef(null);
+  const hasSaveButton = useHasFloatingSave();
 
-  // Don't render anything if there are no jobs
   if (jobs.length === 0) return null;
 
   const activeCount = jobs.filter((j) => j.status === "running").length;
   const completedCount = jobs.filter((j) => j.status !== "running").length;
 
+  // When save button exists: panel sits to its LEFT (right-28 ≈ right-8 + w-16 + gap-4)
+  // When no save button: panel takes save button's position (right-8)
+  const positionClass = hasSaveButton
+    ? "right-28 bottom-10"
+    : "right-8 bottom-10";
+
   // Minimized pill view
   if (!isPanelExpanded) {
     return (
-      <div className="fixed bottom-24 right-6 z-[99999] animate-in slide-in-from-bottom-4 duration-300">
+      <div className={`fixed ${positionClass} z-[99999] animate-in slide-in-from-bottom-4 duration-300 transition-all`}>
         <button
           onClick={() => setIsPanelExpanded(true)}
           className="group flex items-center gap-3 bg-white/95 backdrop-blur-xl border border-slate-200/80 shadow-xl shadow-black/10 rounded-2xl px-4 py-3 hover:shadow-2xl hover:scale-[1.02] transition-all duration-300 cursor-pointer"
         >
-          {/* Spinner or check icon */}
           {activeCount > 0 ? (
             <div className="relative w-8 h-8 shrink-0">
               <svg className="w-8 h-8 -rotate-90" viewBox="0 0 36 36">
@@ -165,7 +181,6 @@ export default function ImportProgressPanel() {
             </div>
           )}
 
-          {/* Info */}
           <div className="text-left">
             <p className="text-xs font-bold text-slate-700 leading-tight">
               {activeCount > 0 ? `Mengimpor ${activeCount} tryout...` : "Import selesai"}
@@ -173,7 +188,6 @@ export default function ImportProgressPanel() {
             <p className="text-[10px] text-slate-400">Klik untuk membuka detail</p>
           </div>
 
-          {/* Expand Icon */}
           <span className="material-symbols-outlined text-[18px] text-slate-400 group-hover:text-blue-500 transition-colors ml-1">
             open_in_full
           </span>
@@ -186,7 +200,7 @@ export default function ImportProgressPanel() {
   return (
     <div
       ref={panelRef}
-      className="fixed bottom-24 right-6 z-[99999] w-[380px] max-h-[60vh] flex flex-col bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-2xl shadow-2xl shadow-black/15 animate-in slide-in-from-bottom-4 zoom-in-95 duration-300 overflow-hidden"
+      className={`fixed ${positionClass} z-[99999] w-[380px] max-h-[60vh] flex flex-col bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-2xl shadow-2xl shadow-black/15 animate-in slide-in-from-bottom-4 zoom-in-95 duration-300 overflow-hidden transition-all`}
     >
       {/* Panel Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white">

@@ -8,7 +8,7 @@ export default function FloatingActions({
   showDelete = false 
 }) {
   return (
-    <div className="fixed bottom-10 right-8 z-50 flex items-center gap-3">
+    <div className="fixed bottom-10 right-8 z-50 flex items-center gap-3" data-floating-save>
       <button 
         type="button"
         title={saveTitle}
