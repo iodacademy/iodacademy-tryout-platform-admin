@@ -14,6 +14,8 @@ import TestNavigator from "@/components/questions/TestNavigator";
 import QuestionForm from "@/components/questions/QuestionForm";
 import ImportExcelModal from "@/components/questions/ImportExcelModal";
 import PacketSelector from "@/components/questions/PacketSelector";
+import TryoutParticipants from "@/components/tryout/TryoutParticipants";
+import TryoutResultsAdmin from "@/components/tryout/TryoutResultsAdmin";
 import Badge from "@/components/ui/Badge";
 import Swal, { showToast, showError, showSuccess, showLoading } from "@/lib/swal";
 import FloatingActions from "@/components/ui/FloatingActions";
@@ -405,10 +407,12 @@ export default function EditTryoutPage({ params }) {
   }
 
   const tabs = [
-    { id: 'info', label: 'Info', icon: 'info' },
-    { id: 'settings', label: 'Konfigurasi', icon: 'timer' },
-    { id: 'questions', label: 'Soal', icon: 'quiz' },
-    { id: 'advanced', label: 'Setting', icon: 'settings' },
+    { id: 'info',         label: 'Info',       icon: 'info'   },
+    { id: 'settings',    label: 'Konfigurasi', icon: 'timer'  },
+    { id: 'questions',   label: 'Soal',        icon: 'quiz'   },
+    { id: 'participants',label: 'Peserta',      icon: 'group'  },
+    { id: 'results',     label: 'Hasil',        icon: 'leaderboard' },
+    { id: 'advanced',    label: 'Setting',     icon: 'settings' },
   ];
 
   const visibleTabs = tabs;
@@ -564,6 +568,25 @@ export default function EditTryoutPage({ params }) {
                 </div>
               )}
             </>
+          )}
+
+          {activeTab === 'participants' && (
+            <div className="absolute inset-0 overflow-y-auto custom-scrollbar p-6 sm:p-8 pb-32">
+              <h2 className="text-xl font-bold text-on-surface mb-2">Peserta Tryout</h2>
+              <p className="text-on-surface-variant mb-6 text-sm">Daftar siswa yang telah menukar Diamond untuk tryout ini.</p>
+              <TryoutParticipants tryoutId={tryout.id} />
+            </div>
+          )}
+
+          {activeTab === 'results' && (
+            <div className="absolute inset-0 overflow-y-auto custom-scrollbar p-6 sm:p-8 pb-32">
+              <h2 className="text-xl font-bold text-on-surface mb-2">Hasil Pengerjaan Siswa</h2>
+              <p className="text-on-surface-variant mb-6 text-sm">
+                Rekap lengkap hasil tryout per peserta — jumlah percobaan, skor terbaik, dan detail setiap sesi.
+                Klik baris peserta untuk melihat rincian per percobaan.
+              </p>
+              <TryoutResultsAdmin tryoutId={tryout.id} />
+            </div>
           )}
 
           {activeTab === 'advanced' && (

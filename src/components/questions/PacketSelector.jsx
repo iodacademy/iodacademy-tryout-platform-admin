@@ -20,6 +20,7 @@ export default function PacketSelector({ tryoutId, onSelectPaket }) {
   const [questionCounts, setQuestionCounts] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Function to manually refresh if real-time fails
   const refreshPakets = async () => {
@@ -146,10 +147,19 @@ export default function PacketSelector({ tryoutId, onSelectPaket }) {
     );
   }
 
+  // Filter paket berdasarkan nama atau ID singkat
+  const filteredPakets = pakets.filter((paket) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.trim().toLowerCase().replace(/^#/, '');
+    const shortId = paket.id.substring(0, 6).toLowerCase();
+    const name = (paket.name || '').toLowerCase();
+    return shortId.includes(q) || name.includes(q) || paket.id.toLowerCase().includes(q);
+  });
+
   return (
     <div className="p-6 sm:p-8">
       {/* Header */}
-      <div className="mb-8 flex justify-between items-end">
+      <div className="mb-5 flex justify-between items-start gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-slate-800 tracking-tight">Pilih Paket Soal</h2>
           <p className="text-sm text-slate-500 mt-1">
@@ -158,22 +168,57 @@ export default function PacketSelector({ tryoutId, onSelectPaket }) {
         </div>
         <button 
           onClick={refreshPakets}
-          className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-primary transition-all"
+          className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-primary transition-all shrink-0"
           title="Refresh Daftar Paket"
         >
           <span className="material-symbols-outlined text-[20px]">sync</span>
         </button>
       </div>
 
+      {/* Search Bar */}
+      <div className="relative mb-6">
+        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[20px] pointer-events-none">search</span>
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Cari nama paket atau ID (contoh: #A8F3K2)..."
+          className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all shadow-sm"
+        />
+        {searchQuery && (
+          <button
+            onClick={() => setSearchQuery('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        )}
+      </div>
+
+      {/* Info hasil pencarian */}
+      {searchQuery.trim() && (
+        <p className="text-xs text-slate-500 mb-4 font-medium">
+          Menampilkan <span className="font-bold text-primary">{filteredPakets.length}</span> dari {pakets.length} paket
+          {filteredPakets.length === 0 && (
+            <span className="ml-2 text-amber-600">— Tidak ada paket yang cocok dengan pencarian ini.</span>
+          )}
+        </p>
+      )}
+
       {/* Grid Paket */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        {pakets.map((paket) => {
+        {filteredPakets.map((paket) => {
           const count = questionCounts[paket.id];
+          const shortId = paket.id.substring(0, 6).toUpperCase();
+          // Highlight ID jika cocok dengan pencarian
+          const isSearchMatch = searchQuery.trim() && (paket.id.toLowerCase().includes(searchQuery.trim().toLowerCase().replace(/^#/, '')) || shortId.toLowerCase().includes(searchQuery.trim().toLowerCase().replace(/^#/, '')));
           return (
             <div
               key={paket.id}
               onClick={() => handleSelect(paket)}
-              className="group relative cursor-pointer bg-white border-2 border-slate-200 rounded-2xl p-5 flex flex-col items-center gap-3 hover:border-primary hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1 transition-all duration-200"
+              className={`group relative cursor-pointer bg-white border-2 rounded-2xl p-5 flex flex-col items-center gap-3 hover:border-primary hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1 transition-all duration-200 ${
+                isSearchMatch ? 'border-primary shadow-md shadow-primary/10 ring-2 ring-primary/20' : 'border-slate-200'
+              }`}
             >
               {/* Delete button */}
               <button
@@ -192,6 +237,15 @@ export default function PacketSelector({ tryoutId, onSelectPaket }) {
               {/* Name */}
               <span className="font-extrabold text-slate-700 text-sm group-hover:text-primary transition-colors tracking-tight text-center">
                 {paket.name}
+              </span>
+
+              {/* ID Singkat — untuk dicocokkan dengan laporan siswa */}
+              <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border tracking-widest ${
+                isSearchMatch
+                  ? 'bg-primary text-white border-primary'
+                  : 'text-slate-400 bg-slate-100 border-slate-200'
+              }`}>
+                #{shortId}
               </span>
 
               {/* Question Count */}

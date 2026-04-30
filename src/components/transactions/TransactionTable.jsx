@@ -1,27 +1,30 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { db } from "@/lib/firebase";
 import {
   collection, onSnapshot, doc, updateDoc,
-  setDoc, increment, serverTimestamp, query, orderBy
+  setDoc, increment, serverTimestamp,
+  query, orderBy, limit, startAfter, getDocs
 } from "firebase/firestore";
 import { showToast, showError, showConfirm } from "@/lib/swal";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import WebhookLogModal from "@/components/transactions/WebhookLogModal";
 
-// Sesuai PRD: pending, settlement, expire, cancel, deny
+// ─── Konfigurasi ──────────────────────────────────────────────────────────────
+const PAGE_SIZE = 50;
+
 const STATUS_CONFIG = {
-  settlement: { label: "Sukses",   variant: "success", icon: "check_circle" },
-  pending:    { label: "Pending",  variant: "warning", icon: "pending_actions" },
-  deny:       { label: "Ditolak", variant: "danger",  icon: "cancel" },
-  cancel:     { label: "Dibatal", variant: "danger",  icon: "cancel" },
-  expire:     { label: "Expired", variant: "neutral", icon: "timer_off" },
+  settlement: { label: "Sukses",    variant: "success", icon: "check_circle"   },
+  pending:    { label: "Pending",   variant: "warning", icon: "pending_actions" },
+  deny:       { label: "Ditolak",   variant: "danger",  icon: "cancel"         },
+  cancel:     { label: "Dibatal",   variant: "danger",  icon: "cancel"         },
+  expire:     { label: "Expired",   variant: "neutral", icon: "timer_off"      },
 };
 
 const ITEM_TYPE_CONFIG = {
-  package:      { label: "Paket Tryout", icon: "inventory_2" },
+  package:      { label: "Paket Tryout", icon: "inventory_2"     },
   event_ticket: { label: "Tiket Event",  icon: "event_available" },
 };
 
@@ -34,39 +37,125 @@ const formatDate = (val) => {
   return d.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
-export default function TransactionTable({ initialStatus = "all" }) {
+// ─── Props yang diterima dari page.jsx (state dikelola di luar) ──────────────
+export default function TransactionTable({
+  search = "",
+  filterStatus = "all",
+  filterType = "all",
+  onCounterChange,
+  onSearchingChange,
+}) {
+  // Paginated data (real-time)
   const [transactions, setTransactions] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState(initialStatus);
-  const [filterType, setFilterType] = useState("all");
-  const [selectedTrx, setSelectedTrx] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isLoading, setIsLoading]       = useState(true);
+  const [lastDoc, setLastDoc]           = useState(null);
+  const [hasMore, setHasMore]           = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const unsubRef = useRef(null);
 
-  useEffect(() => {
-    const q = query(collection(db, "transactions"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const trxList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setTransactions(trxList);
+  // Search mode
+  const [searchResults, setSearchResults] = useState(null); // null = mode normal
+  const prevSearchRef = useRef("");
+
+  // Modal
+  const [selectedTrx, setSelectedTrx] = useState(null);
+  const [isModalOpen, setIsModalOpen]   = useState(false);
+
+  // ── Load halaman pertama (real-time, limit 50) ────────────────────────────
+  const loadFirstPage = () => {
+    if (unsubRef.current) unsubRef.current();
+    setIsLoading(true);
+    setTransactions([]);
+    setLastDoc(null);
+    setHasMore(false);
+
+    const q = query(
+      collection(db, "transactions"),
+      orderBy("createdAt", "desc"),
+      limit(PAGE_SIZE)
+    );
+
+    const unsub = onSnapshot(q, (snap) => {
+      setTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      setLastDoc(snap.docs[snap.docs.length - 1] ?? null);
+      setHasMore(snap.docs.length === PAGE_SIZE);
       setIsLoading(false);
     }, (err) => {
       console.error("Error fetch transactions:", err);
       setIsLoading(false);
     });
-    return () => unsubscribe();
-  }, []);
+    unsubRef.current = unsub;
+  };
 
-  const filtered = transactions.filter((t) => {
-    const searchLower = search.toLowerCase();
-    const matchSearch =
-      t.id?.toLowerCase().includes(searchLower) ||
-      t.userEmail?.toLowerCase().includes(searchLower) ||
-      t.itemName?.toLowerCase().includes(searchLower);
+  useEffect(() => {
+    loadFirstPage();
+    return () => { if (unsubRef.current) unsubRef.current(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Load 50 berikutnya (cursor-based) ────────────────────────────────────
+  const handleLoadMore = async () => {
+    if (!lastDoc || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const snap = await getDocs(
+        query(collection(db, "transactions"), orderBy("createdAt", "desc"), startAfter(lastDoc), limit(PAGE_SIZE))
+      );
+      setTransactions(prev => [...prev, ...snap.docs.map(d => ({ id: d.id, ...d.data() }))]);
+      setLastDoc(snap.docs[snap.docs.length - 1] ?? null);
+      setHasMore(snap.docs.length === PAGE_SIZE);
+    } catch (err) {
+      console.error("Gagal load more:", err);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
+  // ── Reaksi terhadap perubahan prop search ────────────────────────────────
+  useEffect(() => {
+    const prev = prevSearchRef.current;
+    prevSearchRef.current = search;
+
+    if (!search.trim()) {
+      setSearchResults(null);
+      onSearchingChange?.(false);
+      return;
+    }
+    if (search === prev) return; // tidak berubah
+
+    onSearchingChange?.(true);
+    getDocs(query(collection(db, "transactions"), orderBy("createdAt", "desc")))
+      .then(snap => setSearchResults(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
+      .catch(err => console.error("Gagal search:", err))
+      .finally(() => onSearchingChange?.(false));
+  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Filter data ──────────────────────────────────────────────────────────
+  const isSearchMode = searchResults !== null && search.trim() !== "";
+  const sourceData   = isSearchMode ? searchResults : transactions;
+
+  const filtered = sourceData.filter((t) => {
+    const s = search.toLowerCase();
+    const matchSearch = !s
+      || t.id?.toLowerCase().includes(s)
+      || t.userEmail?.toLowerCase().includes(s)
+      || t.userName?.toLowerCase().includes(s)
+      || t.itemName?.toLowerCase().includes(s)
+      || t.packageName?.toLowerCase().includes(s);
     const matchStatus = filterStatus === "all" || t.status === filterStatus;
-    const matchType = filterType === "all" || t.type === filterType;
+    const matchType   = filterType   === "all" || t.type   === filterType;
     return matchSearch && matchStatus && matchType;
   });
 
+  // ── Kirim counter ke parent ──────────────────────────────────────────────
+  useEffect(() => {
+    if (isSearchMode) {
+      onCounterChange?.(`${filtered.length} dari ${searchResults.length} (semua)`);
+    } else {
+      onCounterChange?.(`${filtered.length} dari ${transactions.length} dimuat`);
+    }
+  }, [filtered.length, transactions.length, isSearchMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Actions ──────────────────────────────────────────────────────────────
   const handleViewLog = (e, trx) => {
     e.stopPropagation();
     setSelectedTrx(trx);
@@ -82,99 +171,50 @@ export default function TransactionTable({ initialStatus = "all" }) {
       cancelText: "Batal",
       icon: "warning",
     });
-
     if (!result.isConfirmed) return;
 
     try {
-      // 1. Update status transaksi jadi settlement
       await updateDoc(doc(db, "transactions", trx.id), {
         status: "settlement",
         settledAt: serverTimestamp(),
-        "webhookLog": [
+        webhookLog: [
           ...(trx.webhookLog || []),
-          {
-            event: "manual_activation",
-            timestamp: new Date().toISOString(),
-            note: "Diaktifkan secara manual oleh Admin",
-          },
+          { event: "manual_activation", timestamp: new Date().toISOString(), note: "Diaktifkan secara manual oleh Admin" },
         ],
       });
-
-      // 2. Berikan kuota / akses ke user
       if (trx.type === "package") {
-        // Tambah tryoutQuota ke user
         await updateDoc(doc(db, "users", trx.userId), {
           tryoutQuota: increment(trx.quotaAmount || 0),
           totalQuotaEarned: increment(trx.quotaAmount || 0),
         });
       } else if (trx.type === "event_ticket") {
-        // Buat dokumen eventAccess di sub-collection user
         await setDoc(doc(db, "users", trx.userId, "eventAccess", trx.itemId), {
-          eventId: trx.itemId,
-          transactionId: trx.id,
-          activatedAt: serverTimestamp(),
-          attemptCount: 0,
-          maxAttempts: 1,
-          bestScore: null,
-          isExpired: false,
+          eventId: trx.itemId, transactionId: trx.id,
+          activatedAt: serverTimestamp(), attemptCount: 0,
+          maxAttempts: 1, bestScore: null, isExpired: false,
         });
       }
-
       showToast({ title: "Aktivasi berhasil! Diamond/akses telah diberikan ke siswa.", icon: "success" });
     } catch (err) {
       showError({ title: "Gagal Aktivasi", text: err.message });
     }
   };
 
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="glass-panel rounded-xl flex flex-col overflow-hidden h-full">
-      {/* Header & Filters */}
-      <div className="p-6 border-b border-white/40 flex flex-col gap-4 bg-white/20">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <h2 className="text-xl font-bold text-on-surface">Riwayat Transaksi</h2>
-          <span className="text-sm text-slate-500 bg-white/60 px-3 py-1 rounded-full border border-white/60">
-            {filtered.length} dari {transactions.length} transaksi
-          </span>
+
+      {/* Info banner saat mode pencarian aktif */}
+      {isSearchMode && (
+        <div className="px-5 py-2 bg-amber-50/80 border-b border-amber-100 flex items-center justify-between gap-4 shrink-0">
+          <p className="text-xs text-amber-700 font-medium flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-[14px]">info</span>
+            Mode pencarian aktif — menampilkan dari <strong>seluruh</strong> data Firestore
+          </p>
         </div>
+      )}
 
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
-            <input
-              type="text"
-              placeholder="Cari Order ID, email, atau item..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full glass-input rounded-lg py-2 pl-9 pr-4 text-sm text-on-surface outline-none"
-            />
-          </div>
-
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="glass-input rounded-lg py-2 px-3 text-sm text-slate-600 outline-none border-2 border-slate-300"
-          >
-            <option value="all">Semua Status</option>
-            <option value="settlement">Sukses</option>
-            <option value="pending">Pending</option>
-            <option value="deny">Ditolak</option>
-            <option value="cancel">Dibatalkan</option>
-            <option value="expire">Expired</option>
-          </select>
-
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            className="glass-input rounded-lg py-2 px-3 text-sm text-slate-600 outline-none border-2 border-slate-300"
-          >
-            <option value="all">Semua Jenis</option>
-            <option value="package">Paket Tryout</option>
-            <option value="event_ticket">Tiket Event</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Table */}
+      {/* ── Tabel ── */}
       <div className="overflow-auto flex-1 custom-scrollbar">
         <table className="w-full text-sm text-left responsive-table">
           <thead className="bg-white/40 text-slate-600 font-semibold border-b border-white/60 sticky top-0">
@@ -200,15 +240,13 @@ export default function TransactionTable({ initialStatus = "all" }) {
               <tr>
                 <td colSpan="7" className="px-6 py-12 text-center text-slate-400">
                   <span className="material-symbols-outlined text-5xl block mb-2 text-slate-300">receipt_long</span>
-                  {transactions.length === 0
-                    ? "Belum ada data transaksi."
-                    : "Tidak ada transaksi yang sesuai filter."}
+                  {transactions.length === 0 ? "Belum ada data transaksi." : "Tidak ada transaksi yang sesuai filter."}
                 </td>
               </tr>
             ) : (
               filtered.map((trx) => {
                 const statusCfg = STATUS_CONFIG[trx.status] || { label: trx.status, variant: "slate", icon: "help" };
-                const typeCfg = ITEM_TYPE_CONFIG[trx.type] || { label: trx.type, icon: "receipt" };
+                const typeCfg   = ITEM_TYPE_CONFIG[trx.type] || { label: trx.type, icon: "receipt" };
                 return (
                   <tr
                     key={trx.id}
@@ -218,8 +256,18 @@ export default function TransactionTable({ initialStatus = "all" }) {
                   >
                     <td className="px-6 py-4 font-mono text-xs text-slate-600">{trx.id}</td>
                     <td className="px-6 py-4">
-                      <p className="font-semibold text-on-surface">{trx.userEmail}</p>
-                      <p className="text-xs text-slate-400">{trx.userId}</p>
+                      {trx.userName || trx.userEmail ? (
+                        <>
+                          <p className="font-semibold text-on-surface">{trx.userName || "—"}</p>
+                          <p className="text-xs text-slate-500">{trx.userEmail || "—"}</p>
+                          <p className="text-[10px] text-slate-300 font-mono mt-0.5">{trx.uid}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-xs text-amber-600 font-semibold">Data belum tersedia</p>
+                          <p className="text-[10px] text-slate-400 font-mono">{trx.uid}</p>
+                        </>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
@@ -239,7 +287,7 @@ export default function TransactionTable({ initialStatus = "all" }) {
                       </Badge>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex justify-end gap-2" onClick={e => e.stopPropagation()}>
                         <Button
                           variant="ghost"
                           className="w-8 h-8 p-0 flex items-center justify-center bg-white text-slate-500 border-slate-300 rounded-lg"
@@ -267,6 +315,26 @@ export default function TransactionTable({ initialStatus = "all" }) {
           </tbody>
         </table>
       </div>
+
+      {/* ── Footer: Muat 50 Berikutnya ── */}
+      {!isSearchMode && !isLoading && hasMore && (
+        <div className="px-6 py-3 border-t border-white/40 bg-white/10 flex items-center justify-between gap-4 shrink-0">
+          <p className="text-xs text-slate-500">
+            Menampilkan <strong>{transactions.length}</strong> transaksi terbaru. Masih ada data lebih lama.
+          </p>
+          <button
+            onClick={handleLoadMore}
+            disabled={isLoadingMore}
+            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 text-sm font-bold hover:bg-slate-50 hover:border-primary hover:text-primary transition-all disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
+          >
+            {isLoadingMore ? (
+              <><span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span> Memuat...</>
+            ) : (
+              <><span className="material-symbols-outlined text-[16px]">expand_more</span> Muat 50 Berikutnya</>
+            )}
+          </button>
+        </div>
+      )}
 
       <WebhookLogModal
         isOpen={isModalOpen}

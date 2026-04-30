@@ -4,10 +4,13 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot, updateDoc, increment, serverTimestamp, collection, writeBatch, deleteDoc, query, where, getDocs } from "firebase/firestore";
+import { doc, onSnapshot, updateDoc, increment, serverTimestamp, collection, writeBatch, deleteDoc, query, where, getDocs, addDoc } from "firebase/firestore";
 import { showToast, showError, showConfirm } from "@/lib/swal";
 import UserDetailCard from "@/components/users/UserDetailCard";
 import QuotaCorrectionModal from "@/components/users/QuotaCorrectionModal";
+import UserActivityLog from "@/components/users/UserActivityLog";
+import UserTransactionLog from "@/components/users/UserTransactionLog";
+import UserRedemptionLog from "@/components/users/UserRedemptionLog";
 import StatCard from "@/components/ui/StatCard";
 import Button from "@/components/ui/Button";
 
@@ -92,12 +95,35 @@ export default function UserDetailPage({ params }) {
     }
 
     try {
-      await updateDoc(doc(db, "users", targetId), {
+      // Update saldo diamond user
+      // Jika penambahan diamond (amount > 0), otomatis aktifkan status langganan
+      const updatePayload = {
         tryoutQuota: increment(amount),
         totalQuotaEarned: amount > 0 ? increment(amount) : increment(0),
         updatedAt: serverTimestamp(),
+      };
+
+      if (amount > 0) {
+        // Aktifkan status langganan otomatis saat admin menambah diamond
+        updatePayload.isActive = true;
+      }
+
+      await updateDoc(doc(db, "users", targetId), updatePayload);
+
+      // Catat di quotaTransactions agar masuk ke riwayat
+      const currentQuota = user.tryoutQuota ?? 0;
+      await addDoc(collection(db, "users", targetId, "quotaTransactions"), {
+        type: amount > 0 ? "credit" : "debit",
+        amount: Math.abs(amount),
+        balanceBefore: currentQuota,
+        balanceAfter: currentQuota + amount,
+        refType: "correction",
+        refId: "admin_manual",
+        note: reason || "Koreksi manual oleh admin",
+        createdAt: serverTimestamp(),
       });
-      showToast({ title: `Diamond berhasil dikoreksi (${amount > 0 ? "+" : ""}${amount} 💎)`, icon: "success" });
+
+      showToast({ title: `Diamond berhasil dikoreksi (${amount > 0 ? "+" : ""}${amount} 💎)${amount > 0 ? ' — Status langganan diaktifkan' : ''}`, icon: "success" });
     } catch (err) {
       throw err; // Let modal handle the error display
     }
@@ -333,15 +359,37 @@ export default function UserDetailPage({ params }) {
             )}
           </div>
 
-          {/* Activity Placeholder */}
+          {/* Riwayat Transaksi Diamond */}
+          <div className="glass-panel rounded-xl p-6 overflow-hidden">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-xl font-bold text-on-surface">Riwayat Transaksi Diamond</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Semua pergerakan saldo Diamond (beli, koreksi, expired)</p>
+              </div>
+              <span className="material-symbols-outlined text-amber-400 text-[28px]">receipt_long</span>
+            </div>
+            <UserTransactionLog userId={params.userId} />
+          </div>
+
+          {/* Riwayat Penukaran Diamond */}
+          <div className="glass-panel rounded-xl p-6 overflow-hidden">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-xl font-bold text-on-surface">Riwayat Penukaran Diamond</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Diamond yang digunakan untuk membuka paket tryout</p>
+              </div>
+              <span className="material-symbols-outlined text-blue-400 text-[28px]">bolt</span>
+            </div>
+            <UserRedemptionLog userId={params.userId} />
+          </div>
+
+          {/* Riwayat Aktivitas */}
           <div className="glass-panel rounded-xl p-6">
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-5">
               <h3 className="text-xl font-bold text-on-surface">Riwayat Aktivitas</h3>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">50 aktivitas terbaru</span>
             </div>
-            <div className="flex flex-col items-center justify-center py-8 text-slate-400">
-              <span className="material-symbols-outlined text-5xl mb-3 text-slate-300">history</span>
-              <p className="text-sm">Riwayat aktivitas akan tersedia di Fase 3.</p>
-            </div>
+            <UserActivityLog userId={params.userId} />
           </div>
         </div>
       </div>

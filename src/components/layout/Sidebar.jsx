@@ -55,6 +55,7 @@ export default function Sidebar({ role, isMinimized, setIsMinimized, isMobileOpe
       subMenus: [
         { name: "Tryout", href: "/admin/tryout" },
         { name: "Event", href: "/admin/event" },
+        { name: "Hasil Siswa", href: "/admin/hasil-siswa" },
         { name: "Pengaturan Tryout", href: "/admin/tryout-setting" },
       ]
     },
