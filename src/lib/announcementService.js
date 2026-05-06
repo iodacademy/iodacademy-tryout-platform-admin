@@ -121,15 +121,20 @@ export const announcementService = {
     try {
       const q = query(
         collection(db, SUBMISSIONS_COLLECTION),
-        where('announcementId', '==', announcementId),
-        orderBy('submittedAt', 'desc')
+        where('announcementId', '==', announcementId)
       );
       const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({
+      const submissions = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data(),
         submittedAt: doc.data().submittedAt?.toDate()
       }));
+      // Sort in descending order on the client to avoid needing a Firestore composite index
+      return submissions.sort((a, b) => {
+        const timeA = a.submittedAt ? a.submittedAt.getTime() : 0;
+        const timeB = b.submittedAt ? b.submittedAt.getTime() : 0;
+        return timeB - timeA;
+      });
     } catch (error) {
       console.error("Error fetching submissions:", error);
       throw error;
