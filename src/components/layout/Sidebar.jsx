@@ -81,6 +81,7 @@ export default function Sidebar({ role, isMinimized, setIsMinimized, isMobileOpe
         { name: "Tools", href: "/admin/developer" },
         { name: "Integrasi", href: "/admin/integration" },
         { name: "Staff Management", href: "/admin/staff" },
+        { name: "Pengumuman", href: "/admin/announcements" },
       ]
     }
   ];
