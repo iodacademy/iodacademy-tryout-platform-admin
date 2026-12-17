@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { adminDb, initError } from '@/lib/firebaseAdmin';
+import { requireDevAccess } from '@/lib/apiAuth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req) {
+  const denied = requireDevAccess(req);
+  if (denied) return denied;
+
   try {
     if (!adminDb) {
       return NextResponse.json({ 

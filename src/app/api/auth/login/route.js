@@ -16,8 +16,13 @@ export async function POST(req) {
 
     const decodedToken = await adminAuth.verifyIdToken(idToken);
 
-    // Update lastLogin in Firestore
+    // Ensure the authenticated user is an active staff member
     const staffRef = adminDb.collection('staff').doc(decodedToken.uid);
+    const staffSnap = await staffRef.get();
+    if (!staffSnap.exists || staffSnap.data()?.isActive === false) {
+      return NextResponse.json({ error: 'Akun staf tidak terdaftar atau tidak aktif' }, { status: 403 });
+    }
+
     await staffRef.update({
       lastLogin: FieldValue.serverTimestamp()
     });

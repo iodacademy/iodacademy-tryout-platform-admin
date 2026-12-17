@@ -1,8 +1,13 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb, initError } from '@/lib/firebaseAdmin';
+import { requireAdminSession } from '@/lib/apiAuth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req) {
+  const { errorResponse } = await requireAdminSession(req);
+  if (errorResponse) return errorResponse;
+
   try {
     if (!adminAuth || !adminDb) {
       return NextResponse.json({ 
@@ -20,21 +25,33 @@ export async function POST(req) {
     const normalizedEmail = email.toLowerCase().trim();
     const quota = parseInt(tryoutQuota) || 0;
 
-    // 1. Create User in Firebase Authentication
+    // 1. Create User in Firebase Authentication with a unique random password
     let userRecord;
+    let isNewAuthUser = false;
     try {
+      const randomPassword = crypto.randomBytes(18).toString('base64url');
       userRecord = await adminAuth.createUser({
         email: normalizedEmail,
         displayName: name,
-        password: 'ioda123!', // Password default
+        password: randomPassword,
         emailVerified: true,
       });
+      isNewAuthUser = true;
     } catch (authError) {
       if (authError.code === 'auth/email-already-exists') {
         // Jika sudah ada di Auth, ambil datanya
         userRecord = await adminAuth.getUserByEmail(normalizedEmail);
       } else {
         throw authError;
+      }
+    }
+
+    let passwordResetLink = null;
+    if (isNewAuthUser) {
+      try {
+        passwordResetLink = await adminAuth.generatePasswordResetLink(normalizedEmail);
+      } catch (linkError) {
+        console.warn('Could not generate password reset link:', linkError.message);
       }
     }
 
@@ -72,6 +89,8 @@ export async function POST(req) {
       success: true, 
       uid, 
       humanId,
+      requiresPasswordReset: isNewAuthUser,
+      passwordResetLink,
       message: 'User berhasil dibuat dengan ID: ' + humanId 
     });
 

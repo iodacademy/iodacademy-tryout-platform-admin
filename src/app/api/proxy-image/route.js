@@ -1,50 +1,181 @@
-import { NextResponse } from "next/server";
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import { NextResponse } from 'next/server';
+import { requireAdminSession } from '@/lib/apiAuth';
+
+const DEFAULT_ALLOWED_HOSTS = [
+  'drive.google.com',
+  'lh3.googleusercontent.com',
+  'firebasestorage.googleapis.com',
+  'storage.googleapis.com',
+  'r2.dev',
+  'iodacademy.id',
+];
+
+const MAX_REDIRECTS = 3;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function getAllowedHosts() {
+  const extra = (process.env.PROXY_IMAGE_ALLOWED_DOMAINS || '')
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  return [...DEFAULT_ALLOWED_HOSTS, ...extra];
+}
+
+function isAllowedHostname(hostname) {
+  const host = hostname.toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    return false;
+  }
+  if (net.isIP(host) !== 0) {
+    return false;
+  }
+  const allowed = getAllowedHosts();
+  return allowed.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+function isPrivateOrReservedIp(ip) {
+  if (net.isIPv4(ip)) {
+    const parts = ip.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a >= 224) return true; // Multicast / reserved
+    return false;
+  }
+
+  if (net.isIPv6(ip)) {
+    const normalized = ip.toLowerCase();
+    if (normalized === '::' || normalized === '::1') return true;
+    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true; // ULA
+    if (normalized.startsWith('fe80:')) return true; // Link-local
+    if (normalized.startsWith('::ffff:')) {
+      return isPrivateOrReservedIp(normalized.slice(7));
+    }
+    return false;
+  }
+
+  return true;
+}
+
+async function validateExternalImageUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('URL tidak valid');
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Hanya protokol HTTPS yang diizinkan');
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('Kredensial pada URL tidak diizinkan');
+  }
+
+  if (!isAllowedHostname(parsed.hostname)) {
+    throw new Error('Domain tidak ada dalam allowlist');
+  }
+
+  const records = await dns.lookup(parsed.hostname, { all: true });
+  if (!records || records.length === 0) {
+    throw new Error('Domain gagal di-resolve');
+  }
+  for (const record of records) {
+    if (isPrivateOrReservedIp(record.address)) {
+      throw new Error('Alamat IP privat atau lokal ditolak');
+    }
+  }
+
+  return parsed;
+}
+
+function normalizeGoogleDriveUrl(parsedUrl) {
+  if (parsedUrl.hostname.toLowerCase() === 'drive.google.com') {
+    const fileIdMatch = parsedUrl.pathname.match(/[-\w]{25,}/) || parsedUrl.search.match(/[-\w]{25,}/);
+    if (fileIdMatch) {
+      return `https://drive.google.com/uc?export=download&id=${fileIdMatch[0]}`;
+    }
+  }
+  return parsedUrl.toString();
+}
 
 export async function GET(request) {
+  const { errorResponse } = await requireAdminSession(request);
+  if (errorResponse) return errorResponse;
+
   const { searchParams } = new URL(request.url);
   const targetUrl = searchParams.get('url');
 
   if (!targetUrl) {
-    return new NextResponse("Missing URL parameter", { status: 400 });
+    return NextResponse.json({ error: 'Parameter url wajib diisi' }, { status: 400 });
   }
 
   try {
-    let fetchUrl = targetUrl;
+    let parsed = await validateExternalImageUrl(targetUrl);
+    let currentUrl = normalizeGoogleDriveUrl(parsed);
+    let response;
 
-    // Deteksi dan konversi link Google Drive
-    if (targetUrl.includes('drive.google.com')) {
-      const fileIdMatch = targetUrl.match(/[-\w]{25,}/);
-      if (fileIdMatch) {
-        const fileId = fileIdMatch[0];
-        // Menggunakan endpoint UC (User Content) milik Google Drive untuk direct download
-        fetchUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      await validateExternalImageUrl(currentUrl);
+      response = await fetch(currentUrl, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (!location || hop === MAX_REDIRECTS) {
+          return NextResponse.json({ error: 'Redirect tidak valid atau terlalu banyak' }, { status: 400 });
+        }
+        currentUrl = new URL(location, currentUrl).toString();
+        continue;
       }
+      break;
     }
 
-    const response = await fetch(fetchUrl);
+    if (!response || !response.ok) {
+      return NextResponse.json(
+        { error: `Gagal mengambil gambar: ${response?.statusText || 'Unknown error'}` },
+        { status: response?.status || 502 }
+      );
+    }
 
-    if (!response.ok) {
-      console.error(`Gagal mengambil gambar dari: ${fetchUrl}. Status: ${response.status}`);
-      return new NextResponse(`Failed to fetch image: ${response.statusText}`, { status: response.status });
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().startsWith('image/')) {
+      return NextResponse.json(
+        { error: 'Respons bukan tipe gambar yang valid' },
+        { status: 400 }
+      );
+    }
+
+    const contentLength = Number(response.headers.get('content-length') || 0);
+    if (contentLength > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ error: 'Ukuran gambar melebihi batas 10 MB' }, { status: 413 });
     }
 
     const arrayBuffer = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ error: 'Ukuran gambar melebihi batas 10 MB' }, { status: 413 });
+    }
 
-    // Meneruskan header Content-Type agar browser tahu ini adalah gambar
-    const contentType = response.headers.get('content-type') || 'application/octet-stream';
-
-    return new NextResponse(buffer, {
+    return new NextResponse(Buffer.from(arrayBuffer), {
       status: 200,
       headers: {
         'Content-Type': contentType,
-        // Tambahkan header CORS agar aman diakses dari admin panel
-        'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=86400'
+        'Cache-Control': 'private, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
       },
     });
   } catch (error) {
-    console.error("Proxy Image Error:", error);
-    return new NextResponse("Internal Server Error fetching image", { status: 500 });
+    return NextResponse.json(
+      { error: error.message || 'Gagal memproses URL gambar' },
+      { status: 400 }
+    );
   }
 }

@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb, initError } from '@/lib/firebaseAdmin';
+import { requireDevAccess } from '@/lib/apiAuth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req) {
+  const denied = requireDevAccess(req);
+  if (denied) return denied;
+
   try {
     if (!adminAuth || !adminDb) {
       return NextResponse.json({ 
@@ -11,10 +15,17 @@ export async function POST(req) {
       }, { status: 500 });
     }
 
-    const email = 'rama@iodacademy.id';
-    const password = 'AdminIoda2026'; // This is also the access code
-    const name = 'Rama';
+    const email = process.env.DEV_ADMIN_EMAIL?.trim().toLowerCase();
+    const password = process.env.DEV_ADMIN_ACCESS_CODE;
+    const name = process.env.DEV_ADMIN_NAME?.trim() || 'Super Admin';
     const role = 'super_admin';
+
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: 'DEV_ADMIN_EMAIL dan DEV_ADMIN_ACCESS_CODE wajib diatur di environment variables.' },
+        { status: 400 }
+      );
+    }
 
     let userRecord;
     try {
