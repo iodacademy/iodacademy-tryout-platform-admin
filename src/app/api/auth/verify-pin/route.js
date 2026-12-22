@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb, initError } from '@/lib/firebaseAdmin';
+import { ALLOWED_STAFF_ROLES } from '@/lib/apiAuth';
 
-const ALLOWED_STAFF_ROLES = new Set(['super_admin', 'admin_lms', 'admin', 'staff']);
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_ATTEMPTS = 5;
 const failedAttemptsByIp = new Map();
@@ -113,7 +113,13 @@ export async function POST(req) {
       email: staffData.email
     });
 
-    return NextResponse.json({ customToken, staffData });
+    return NextResponse.json({
+      customToken,
+      staffData: {
+        name: staffData.name || '',
+        role: staffData.role,
+      },
+    });
 
   } catch (error) {
     console.error('Verify PIN error:', error);

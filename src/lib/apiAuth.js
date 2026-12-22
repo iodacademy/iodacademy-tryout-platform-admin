@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb, initError } from '@/lib/firebaseAdmin';
 
-const ALLOWED_STAFF_ROLES = new Set(['super_admin', 'admin_lms', 'admin', 'staff']);
+export const ALLOWED_STAFF_ROLES = new Set(['super_admin', 'admin_lms', 'admin', 'staff']);
 
 /**
  * Verifies that the incoming request has a valid Firebase session cookie

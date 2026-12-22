@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebaseAdmin';
+import { ALLOWED_STAFF_ROLES } from '@/lib/apiAuth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req) {
@@ -16,11 +17,13 @@ export async function POST(req) {
 
     const decodedToken = await adminAuth.verifyIdToken(idToken);
 
-    // Ensure the authenticated user is an active staff member
+    // Ensure the authenticated user is an active staff member with an allowed role
     const staffRef = adminDb.collection('staff').doc(decodedToken.uid);
     const staffSnap = await staffRef.get();
-    if (!staffSnap.exists || staffSnap.data()?.isActive === false) {
-      return NextResponse.json({ error: 'Akun staf tidak terdaftar atau tidak aktif' }, { status: 403 });
+    const staffData = staffSnap.data();
+    const staffRole = staffData?.role || decodedToken.role;
+    if (!staffSnap.exists || staffData?.isActive === false || !ALLOWED_STAFF_ROLES.has(staffRole)) {
+      return NextResponse.json({ error: 'Akun staf tidak terdaftar, tidak aktif, atau tidak memiliki izin' }, { status: 403 });
     }
 
     await staffRef.update({

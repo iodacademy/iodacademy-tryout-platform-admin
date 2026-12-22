@@ -5,22 +5,32 @@ import { requireAdminSession } from '@/lib/apiAuth';
 
 const DEFAULT_ALLOWED_HOSTS = [
   'drive.google.com',
-  'lh3.googleusercontent.com',
+  'googleusercontent.com',
   'firebasestorage.googleapis.com',
   'storage.googleapis.com',
-  'r2.dev',
   'iodacademy.id',
 ];
 
 const MAX_REDIRECTS = 3;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 
+function normalizeHostEntry(entry) {
+  return entry
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/')[0];
+}
+
 function getAllowedHosts() {
+  const r2Host = process.env.R2_PUBLIC_HOSTNAME
+    ? [normalizeHostEntry(process.env.R2_PUBLIC_HOSTNAME)]
+    : [];
   const extra = (process.env.PROXY_IMAGE_ALLOWED_DOMAINS || '')
     .split(',')
-    .map((d) => d.trim().toLowerCase())
-    .filter(Boolean);
-  return [...DEFAULT_ALLOWED_HOSTS, ...extra];
+    .map(normalizeHostEntry)
+    .filter((d) => d && d !== 'r2.dev');
+  return [...DEFAULT_ALLOWED_HOSTS, ...r2Host, ...extra];
 }
 
 function isAllowedHostname(hostname) {
