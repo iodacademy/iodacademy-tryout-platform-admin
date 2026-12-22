@@ -89,12 +89,17 @@ export default function QuestionForm({ tryoutId, paketId, jenisTestId, subtestId
   // Removed auto-reset to True/False for binary scoring 
   // since Fixed Point usually uses Multiple Choice (A-B-C-D-E).
 
+  const getQuestionDocRef = (questionId) =>
+    paketId
+      ? doc(db, "tryouts", tryoutId, "pakets", paketId, "questions", questionId)
+      : doc(db, "tryouts", tryoutId, "questions", questionId);
+
   useEffect(() => {
     const handleDeleteTrigger = async (e) => {
       if (e.detail.tab === 'questions') {
         try {
           if (formData.id) {
-            await deleteDoc(doc(db, "tryouts", tryoutId, "questions", formData.id));
+            await deleteDoc(getQuestionDocRef(formData.id));
             showToast({ title: "Soal dihapus", icon: "success" });
           }
           onCancel();
@@ -105,7 +110,7 @@ export default function QuestionForm({ tryoutId, paketId, jenisTestId, subtestId
     };
     window.addEventListener('trigger-delete', handleDeleteTrigger);
     return () => window.removeEventListener('trigger-delete', handleDeleteTrigger);
-  }, [formData, tryoutId, onCancel]);
+  }, [formData, tryoutId, paketId, onCancel]);
 
   if (!formData) return null;
 
@@ -169,10 +174,7 @@ export default function QuestionForm({ tryoutId, paketId, jenisTestId, subtestId
       // Save to Firestore
       if (formData.id) {
         // Update existing question
-        const docRefPath = paketId
-          ? doc(db, "tryouts", tryoutId, "pakets", paketId, "questions", formData.id)
-          : doc(db, "tryouts", tryoutId, "questions", formData.id);
-        await updateDoc(docRefPath, {
+        await updateDoc(getQuestionDocRef(formData.id), {
           ...finalData,
           updatedAt: serverTimestamp()
         });
@@ -182,10 +184,7 @@ export default function QuestionForm({ tryoutId, paketId, jenisTestId, subtestId
         const qOrder = Date.now();
         const randomStr = Math.random().toString(36).substring(2, 6);
         const customId = `q_${testSlug}_${qOrder}_${randomStr}`;
-        const colRef = paketId
-          ? doc(db, "tryouts", tryoutId, "pakets", paketId, "questions", customId)
-          : doc(db, "tryouts", tryoutId, "questions", customId);
-        await setDoc(colRef, {
+        await setDoc(getQuestionDocRef(customId), {
           ...finalData,
           orderIndex: qOrder,
           createdAt: serverTimestamp()
