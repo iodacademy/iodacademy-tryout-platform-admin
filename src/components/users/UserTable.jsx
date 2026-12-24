@@ -142,16 +142,68 @@ export default function UserTable() {
           throw new Error(result.error || result.details || 'Gagal membuat user');
         }
 
+        const escapeHtml = (value) =>
+          String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+
+        const safeEmail = escapeHtml(formValues.email.toLowerCase());
+        const resetLink = result.passwordResetLink;
+        const safeResetLink = resetLink ? escapeHtml(resetLink) : '';
+
         Swal.fire({
           title: 'Berhasil!',
           html: `
             <p>Pengguna baru telah ditambahkan ke Auth & Firestore.</p>
-            <div class="mt-3 p-3 bg-slate-100 rounded-lg text-sm text-left">
-              <p><strong>Email:</strong> ${formValues.email.toLowerCase()}</p>
-              <p><strong>Password Default:</strong> <code class="bg-white px-1">ioda123!</code></p>
+            <div class="mt-3 p-3 bg-slate-100 rounded-lg text-sm text-left space-y-2">
+              <p><strong>Email:</strong> ${safeEmail}</p>
+              ${
+                resetLink
+                  ? `
+                    <div>
+                      <p class="font-semibold mb-1">Link Atur Password:</p>
+                      <div class="flex items-center gap-2">
+                        <input
+                          id="reset-link-input"
+                          type="text"
+                          readonly
+                          value="${safeResetLink}"
+                          class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded font-mono"
+                        />
+                        <button
+                          id="copy-reset-link-btn"
+                          type="button"
+                          class="shrink-0 px-2.5 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded"
+                        >
+                          Salin
+                        </button>
+                      </div>
+                      <p class="text-xs text-slate-500 mt-1">Salin dan kirimkan link ini ke pengguna untuk mengatur password.</p>
+                    </div>
+                  `
+                  : `<p class="text-xs text-slate-600">Akun Auth sudah terdaftar sebelumnya; pengguna dapat login dengan password yang sudah ada atau menggunakan Lupa Password.</p>`
+              }
             </div>
           `,
-          icon: 'success'
+          icon: 'success',
+          didOpen: () => {
+            if (!resetLink) return;
+            const copyBtn = document.getElementById('copy-reset-link-btn');
+            const inputEl = document.getElementById('reset-link-input');
+            if (copyBtn && inputEl) {
+              copyBtn.addEventListener('click', async () => {
+                try {
+                  await navigator.clipboard.writeText(resetLink);
+                  copyBtn.textContent = 'Tersalin!';
+                } catch {
+                  inputEl.select();
+                }
+              });
+            }
+          },
         });
       } catch (err) {
         console.error(err);
