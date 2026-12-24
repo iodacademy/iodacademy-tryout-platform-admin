@@ -157,9 +157,15 @@ export async function GET(request) {
     }
 
     const contentType = response.headers.get('content-type') || '';
-    if (!contentType.toLowerCase().startsWith('image/')) {
+    const mediaType = contentType.split(';')[0].trim().toLowerCase();
+    if (!mediaType.startsWith('image/') || mediaType === 'image/svg+xml') {
       return NextResponse.json(
-        { error: 'Respons bukan tipe gambar yang valid' },
+        {
+          error:
+            mediaType === 'image/svg+xml'
+              ? 'Tipe gambar SVG tidak diizinkan'
+              : 'Respons bukan tipe gambar yang valid',
+        },
         { status: 400 }
       );
     }
