@@ -16,24 +16,35 @@ export default function AdminLayout({ children }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   useEffect(() => {
+    let unsubscribeStaff = null;
+
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      if (user) {
+      if (unsubscribeStaff) {
+        unsubscribeStaff();
+        unsubscribeStaff = null;
+      }
+
+      if (user?.email) {
         const q = query(collection(db, "staff"), where("email", "==", user.email));
-        const unsubscribeStaff = onSnapshot(q, (snapshot) => {
+        unsubscribeStaff = onSnapshot(q, (snapshot) => {
           if (!snapshot.empty) {
             const data = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
             setUserData(data);
             setRole(data.role || "admin_lms");
           }
         });
-        return () => unsubscribeStaff();
       } else {
         setUserData(null);
         setRole("admin_lms");
       }
     });
 
-    return () => unsubscribeAuth();
+    return () => {
+      if (unsubscribeStaff) {
+        unsubscribeStaff();
+      }
+      unsubscribeAuth();
+    };
   }, []);
 
   return (

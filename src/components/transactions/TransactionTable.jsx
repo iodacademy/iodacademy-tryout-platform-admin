@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { db } from "@/lib/firebase";
 import {
   collection, onSnapshot, doc, updateDoc,
-  setDoc, increment, serverTimestamp,
+  setDoc, addDoc, increment, serverTimestamp,
   query, orderBy, limit, startAfter, getDocs
 } from "firebase/firestore";
 import { showToast, showError, showConfirm } from "@/lib/swal";
@@ -164,6 +164,8 @@ export default function TransactionTable({
 
   const handleManualActivate = async (e, trx) => {
     e.stopPropagation();
+    if (trx.status === "settlement") return;
+
     const result = await showConfirm({
       title: "Aktivasi Manual?",
       text: `Aktifkan akses "${trx.itemName}" untuk ${trx.userEmail} secara manual?\nAksi ini akan mengubah status jadi Sukses dan langsung menambahkan Diamond/akses ke akun siswa.`,
@@ -183,9 +185,18 @@ export default function TransactionTable({
         ],
       });
       if (trx.type === "package") {
+        const quotaAmount = trx.quotaAmount || 0;
         await updateDoc(doc(db, "users", trx.userId), {
-          tryoutQuota: increment(trx.quotaAmount || 0),
-          totalQuotaEarned: increment(trx.quotaAmount || 0),
+          tryoutQuota: increment(quotaAmount),
+          totalQuotaEarned: increment(quotaAmount),
+        });
+        await addDoc(collection(db, "users", trx.userId, "quotaTransactions"), {
+          type: "manual_activation",
+          amount: quotaAmount,
+          transactionId: trx.id,
+          itemName: trx.itemName || "Paket Kuota",
+          note: "Aktivasi manual oleh Admin",
+          createdAt: serverTimestamp(),
         });
       } else if (trx.type === "event_ticket") {
         await setDoc(doc(db, "users", trx.userId, "eventAccess", trx.itemId), {

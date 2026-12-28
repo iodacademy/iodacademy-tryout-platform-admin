@@ -110,13 +110,13 @@ export default function EventForm({ initialData = null, isEdit = false }) {
 
   useEffect(() => {
     const handleSaveTrigger = (e) => {
-      if (e.detail.tab === 'info') {
+      if (e.detail.tab === 'info' && !isSaving) {
         performSave();
       }
     };
     window.addEventListener('trigger-save', handleSaveTrigger);
     return () => window.removeEventListener('trigger-save', handleSaveTrigger);
-  }, [formData, isEdit, initialData]);
+  }, [formData, isEdit, initialData, isSaving]);
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
