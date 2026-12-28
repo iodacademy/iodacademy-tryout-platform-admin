@@ -15,6 +15,17 @@ export function middleware(request) {
 
   const session = request.cookies.get('session');
 
+  // Protect /api/admin routes at middleware layer (full cryptographic check runs in route handlers)
+  if (pathname.startsWith('/api/admin')) {
+    if (!session?.value) {
+      return NextResponse.json(
+        { error: 'Unauthorized: Sesi login diperlukan' },
+        { status: 401 }
+      );
+    }
+    return NextResponse.next();
+  }
+
   // Protect /admin routes (except login)
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
     if (!session) {
@@ -37,11 +48,11 @@ export const config = {
   matcher: [
     /*
      * Match all request paths except for the ones starting with:
-     * - api (API routes)
+     * - api/auth, api/dev, api/proxy-image (handled by their own guards)
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      */
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    '/((?!api/auth|api/dev|api/proxy-image|_next/static|_next/image|favicon.ico).*)',
   ],
 };

@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb, initError } from '@/lib/firebaseAdmin';
+import { requireAdminSession } from '@/lib/apiAuth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req) {
+  const { errorResponse } = await requireAdminSession(req);
+  if (errorResponse) return errorResponse;
+
   try {
     if (!adminAuth || !adminDb) {
       return NextResponse.json({ 
