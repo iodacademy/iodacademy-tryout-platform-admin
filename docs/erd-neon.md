@@ -17,6 +17,7 @@ erDiagram
     users ||--o{ announcement_submissions : "mengirim"
 
     packages ||--o{ transactions : "dibeli pada"
+    transactions ||--o{ transaction_webhook_logs : "mencatat webhook"
     transactions ||--o{ quota_transactions : "memicu"
     transactions ||--o{ event_access : "membuka"
 
@@ -50,9 +51,10 @@ erDiagram
 | `tryoutSettings/master/subtestTypes` | `subtest_types` | Tipe subtes + aturan penilaian (`scoring_type`, ambang batas) |
 | `tryouts` | `tryouts` | Master paket tryout |
 | `tryouts/{id}/pakets` | `pakets` | Subkoleksi dipromosikan ke tabel dengan FK `tryout_id` |
-| `tryouts/{id}/pakets/{id}/questions` | `questions` | Subkoleksi dipromosikan ke tabel dengan FK `paket_id` |
+| `tryouts/{id}/pakets/{id}/questions` & `tryouts/{id}/questions` | `questions` | Subkoleksi dipromosikan ke tabel dengan FK `paket_id`; soal lama tanpa paket ditampung ke paket bayangan `"Paket 1"` saat migrasi |
 | `packages` | `packages` | Paket top-up diamond/kuota |
-| `transactions` | `transactions` | Kolom Midtrans (`snapToken`) dihapus; khusus **Mayar** (`mayar_invoice_id`, `mayar_transaction_id`) |
+| `transactions` | `transactions` | Kolom Midtrans (`snapToken`) dihapus; khusus **Mayar** (`mayar_invoice_id`, `mayar_transaction_id`); transaksi `pending` Midtrans di-expire sebelum *cut-over* |
+| `transactions.webhookLog[]` | `transaction_webhook_logs` | Array log webhook dipisahkan ke tabel relasional agar bisa diurutkan dan dibersihkan berkala |
 | `users/{uid}/quotaTransactions` | `quota_transactions` | Subkoleksi dipromosikan ke tabel dengan FK `user_uid` |
 | `users/{uid}/activeTryouts` | `user_active_tryouts` | Subkoleksi dipromosikan ke tabel dengan FK `user_uid`, `tryout_id` |
 | `events` | `events` | Event/kompetisi tryout |
@@ -94,6 +96,7 @@ erDiagram
 - `role` `text NOT NULL` — `super_admin` | `admin_lms` | `admin_sales` (sesuai `ALLOWED_STAFF_ROLES`).
 - `access_code_hash` `text` — Hash dari PIN/kode akses (menggantikan `accessCode` plaintext di Firestore).
 - `photo_url` `text DEFAULT ''`
+- `last_login` `timestamptz` — diisi tiap staf login dan ditampilkan di kolom "Login Terakhir" (`StaffManager`).
 - `is_active` `boolean NOT NULL DEFAULT true`
 - `created_at` `timestamptz NOT NULL DEFAULT now()`
 - `updated_at` `timestamptz NOT NULL DEFAULT now()`
@@ -112,6 +115,7 @@ erDiagram
 - `id` `text PK` (mempertahankan ID dokumen Firestore saat migrasi)
 - `name` `text NOT NULL`
 - `slug` `text UNIQUE`
+- `icon_slug` `text` — slug ikon kategori (`CategoryManager`).
 - `description` `text`
 - `created_at` `timestamptz NOT NULL DEFAULT now()`
 
@@ -203,7 +207,15 @@ erDiagram
 - `created_at` `timestamptz NOT NULL DEFAULT now()`
 - `updated_at` `timestamptz NOT NULL DEFAULT now()`
 
-#### 12. `quota_transactions`
+#### 12. `transaction_webhook_logs` *(Baru)*
+- `id` `uuid PK DEFAULT gen_random_uuid()`
+- `order_id` `text NOT NULL REFERENCES transactions(order_id) ON DELETE CASCADE`
+- `event` `text NOT NULL`
+- `payload` `jsonb NOT NULL DEFAULT '{}'`
+- `note` `text DEFAULT ''`
+- `received_at` `timestamptz NOT NULL DEFAULT now()` *(INDEX untuk pengurutan modal Riwayat Webhook & pembersihan berkala)*
+
+#### 13. `quota_transactions`
 - `id` `uuid PK DEFAULT gen_random_uuid()`
 - `user_uid` `text NOT NULL REFERENCES users(uid) ON DELETE CASCADE`
 - `type` `text NOT NULL` — `credit` | `debit`
@@ -219,7 +231,7 @@ erDiagram
 
 ### D. Event, Aktivasi & Sesi Ujian Peserta
 
-#### 13. `events`
+#### 14. `events`
 - `id` `text PK`
 - `title` `text NOT NULL`
 - `tryout_id` `text REFERENCES tryouts(id) ON DELETE SET NULL`
@@ -229,7 +241,7 @@ erDiagram
 - `is_active` `boolean NOT NULL DEFAULT true`
 - `created_at` `timestamptz NOT NULL DEFAULT now()`
 
-#### 14. `user_active_tryouts`
+#### 15. `user_active_tryouts`
 - `id` `uuid PK DEFAULT gen_random_uuid()`
 - `user_uid` `text NOT NULL REFERENCES users(uid) ON DELETE CASCADE`
 - `tryout_id` `text NOT NULL REFERENCES tryouts(id) ON DELETE CASCADE`
@@ -243,7 +255,7 @@ erDiagram
 - `revealed_pakets` `jsonb NOT NULL DEFAULT '[]'` — daftar paket yang pembahasannya sudah dibuka peserta.
 - `UNIQUE (user_uid, tryout_id)`
 
-#### 15. `event_access`
+#### 16. `event_access`
 - `id` `uuid PK DEFAULT gen_random_uuid()`
 - `user_uid` `text NOT NULL REFERENCES users(uid) ON DELETE CASCADE`
 - `event_id` `text NOT NULL REFERENCES events(id) ON DELETE CASCADE`
@@ -256,7 +268,7 @@ erDiagram
 - `best_score` `numeric(8,2)`
 - `UNIQUE (user_uid, event_id)`
 
-#### 16. `tryout_sessions`
+#### 17. `tryout_sessions`
 - `session_id` `text PK`
 - `user_uid` `text NOT NULL REFERENCES users(uid) ON DELETE CASCADE`
 - `tryout_id` `text NOT NULL REFERENCES tryouts(id) ON DELETE CASCADE`
@@ -281,7 +293,7 @@ erDiagram
 
 ### E. Pengumuman, Landing Page & Pengaturan
 
-#### 17. `announcements`
+#### 18. `announcements`
 - `id` `text PK`
 - `title` `text NOT NULL`
 - `content` `text`
@@ -293,21 +305,21 @@ erDiagram
 - `created_at` `timestamptz NOT NULL DEFAULT now()`
 - `updated_at` `timestamptz NOT NULL DEFAULT now()`
 
-#### 18. `announcement_submissions`
+#### 19. `announcement_submissions`
 - `id` `text PK`
 - `announcement_id` `text NOT NULL REFERENCES announcements(id) ON DELETE CASCADE`
 - `user_uid` `text REFERENCES users(uid) ON DELETE SET NULL`
 - `payload` `jsonb NOT NULL DEFAULT '{}'`
 - `created_at` `timestamptz NOT NULL DEFAULT now()`
 
-#### 19. `landing_pages`
+#### 20. `landing_pages`
 - `id` `text PK`
 - `slug` `text UNIQUE`
 - `title` `text`
 - `config` `jsonb NOT NULL DEFAULT '{}'`
 - `updated_at` `timestamptz NOT NULL DEFAULT now()`
 
-#### 20. `settings`
+#### 21. `settings`
 - `key` `text PK` — contoh: `'payment'` (hanya Mayar, tanpa Midtrans)
 - `value` `jsonb NOT NULL DEFAULT '{}'`
 - `updated_at` `timestamptz NOT NULL DEFAULT now()`
@@ -320,4 +332,6 @@ erDiagram
 2. **Keamanan Staf & Rate-Limit:**
    - `staff.access_code_hash` menggantikan `accessCode` plaintext.
    - `rate_limits` menggantikan `Map()` in-memory di `verify-pin` agar efektif di Cloudflare Workers.
-3. **Verifikasi Migrasi Data:** Sesuai *Definisi Selesai* di brief, skrip migrasi wajib memverifikasi `COUNT(*)` setiap tabel di Neon sama dengan jumlah dokumen pada koleksi/subkoleksi asalnya di Firestore.
+3. **Penanganan Soal Lama Tanpa Paket (`questions.paket_id NOT NULL`):** Untuk soal lama di Firestore yang tersimpan langsung pada jalur `tryouts/{tryoutId}/questions` (tanpa subkoleksi `pakets`), skrip migrasi wajib membuatkan paket bayangan `"Paket 1"` pada tabel `pakets` terlebih dahulu dan memetakan seluruh soal tersebut ke `paket_id` tersebut, sehingga `questions.paket_id` tetap `NOT NULL` dan tidak ada soal yang terbuang.
+4. **Penanganan Transaksi Pending Midtrans Lama:** Sebelum *cut-over* migrasi ke Neon (yang bersifat Mayar-only tanpa integrasi Midtrans), seluruh transaksi Midtrans yang masih berstatus `pending` di Firestore diubah statusnya menjadi `expired` terlebih dahulu.
+5. **Verifikasi Migrasi Data:** Sesuai *Definisi Selesai* di brief, skrip migrasi wajib memverifikasi `COUNT(*)` setiap tabel di Neon sama dengan jumlah dokumen pada koleksi/subkoleksi asalnya di Firestore (termasuk jumlah item `webhookLog` ke `transaction_webhook_logs` dan soal jalur lama ke `questions`).
